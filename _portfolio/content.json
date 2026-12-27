@@ -1,0 +1,125 @@
+{
+  "name": "Paper Lee",
+  "role": "Product Designer",
+  "bio": "I’m a product designer who prototypes in code. At Volley, I’ve designed how people discover games on TV and join in from their phones. I’ve also built mobile apps, AR tools, and VR training experiences.",
+  "contacts": [
+    {
+      "id": "linkedin",
+      "label": "LinkedIn",
+      "handle": "/in/paperli",
+      "href": "https://www.linkedin.com/in/paperli"
+    },
+    {
+      "id": "github",
+      "label": "GitHub",
+      "handle": "@paperli",
+      "href": "https://github.com/paperli"
+    },
+    {
+      "id": "email",
+      "label": "Email",
+      "handle": "paper.li@gmail.com",
+      "href": "mailto:paper.li@gmail.com"
+    },
+    {
+      "id": "cv",
+      "label": "CV",
+      "handle": "Download PDF",
+      "href": "/assets/raw/cv.pdf"
+    }
+  ],
+  "principles": [
+    {
+      "id": "flow",
+      "lines": [
+        "Design the",
+        "moments",
+        "between screens."
+      ],
+      "poster": "flow.webp"
+    },
+    {
+      "id": "prototype",
+      "lines": [
+        "Prototype early.",
+        "Try it.",
+        "Refine it."
+      ],
+      "poster": "prototype.webp"
+    },
+    {
+      "id": "together",
+      "lines": [
+        "Let design",
+        "and code",
+        "shape each other."
+      ],
+      "poster": "together.webp"
+    }
+  ],
+  "gaming": {
+    "id": "weekend",
+    "title": "TV × Mobile",
+    "credit": "Weekend Games · Volley",
+    "background": "room.webp",
+    "screen": "weekend.webp",
+    "modelImage": "player.webp",
+    "alt": "The Weekend Games hub on TV, with two phones as game controllers"
+  },
+  "xr": {
+    "title": "Virtual reality",
+    "background": "alpine.webp",
+    "model": "headset.glb",
+    "experiences": [
+      {
+        "id": "driving",
+        "label": "Driving",
+        "credit": "Yulon Motor",
+        "title": "VR test drive",
+        "image": "driving.webp",
+        "alt": "A driver’s view of traffic in the Yulon Motor simulation",
+        "href": "/2025/05/08/vr-driving.html",
+        "poster": "headset-driving.webp"
+      },
+      {
+        "id": "dental",
+        "label": "Dental",
+        "credit": "Diing",
+        "title": "Dental training",
+        "image": "dental.webp",
+        "alt": "Inside a virtual dental clinic for students",
+        "href": "/2020/12/30/medicalvr.html",
+        "poster": "headset-dental.webp"
+      }
+    ]
+  },
+  "mobile": {
+    "title": "Mobile apps",
+    "projects": [
+      {
+        "id": "gallery",
+        "name": "Gallery AR",
+        "short": "Art in your space",
+        "poster": "gallery.webp",
+        "video": "gallery.mp4",
+        "href": "/2019/10/23/galleryar.html"
+      },
+      {
+        "id": "woca",
+        "name": "Woca",
+        "short": "Visual vocabulary",
+        "poster": "woca.webp",
+        "video": "woca.mp4",
+        "href": "/2019/10/11/woca.html"
+      },
+      {
+        "id": "fascroll",
+        "name": "Fascroll",
+        "short": "Hands-free reading",
+        "poster": "fascroll.webp",
+        "video": "fascroll.mp4",
+        "href": "/2019/10/21/fascroll.html"
+      }
+    ]
+  }
+}

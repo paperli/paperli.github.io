@@ -1,0 +1,23 @@
+{
+  "name": "paper-lee-portfolio",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node test.mjs",
+    "build": "tsc && node build.mjs",
+    "preview": "node preview.mjs",
+    "posters": "node posters.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "@fontsource-variable/inter-tight": "^6.0.1",
+    "@fontsource/instrument-serif": "^6.0.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2"
+  },
+  "private": true
+}

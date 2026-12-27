@@ -1,0 +1,238 @@
+import {mobile,principles,xr} from '../content.json'
+
+const one = <T extends HTMLElement = HTMLElement>(selector:string)=>document.querySelector<T>(selector)!
+const all = <T extends HTMLElement = HTMLElement>(selector:string)=>Array.from(document.querySelectorAll<T>(selector))
+const prefix = '/assets/portfolio/'
+const motion = matchMedia('(prefers-reduced-motion: reduce)')
+const narrow = matchMedia('(max-width: 759px)')
+const hero = one('.hero')
+const gaming = one('.gaming')
+const vr = one('.xr')
+const header = one('header')
+const contacts = one('footer nav')
+const formCanvas = one<HTMLCanvasElement>('#sculpture')
+const headsetCanvas = one<HTMLCanvasElement>('#headset')
+const quotes = all('.quote')
+const pause = one('#motion')
+const pager = one('.pager')
+const dots = all('.dot')
+const tabs = all('[role=tab]')
+const posters = all('[role=tabpanel]')
+const rail = one('.rail')
+const articles = all('article')
+const devices = all('.device')
+const videos = all<HTMLVideoElement>('video')
+const back = one<HTMLButtonElement>('#back')
+const forward = one<HTMLButtonElement>('#forward')
+
+type Form = Parameters<typeof import('./sculpture').sculpture>[1]
+let sculpture: ReturnType<typeof import('./sculpture').sculpture> | undefined
+let headset: Awaited<ReturnType<typeof import('./headset').headset>> | undefined
+const state = {principle:0,experience:0,stopped:motion.matches}
+const period = 9000
+let elapsed = 0, last = 0, ticker = 0, heroVisible = true, hover = false, focused = false
+
+// Input actions are shared between click, touch and keyboard paths.
+function selectPrinciple(index:number) {
+  index = (index+principles.length)%principles.length
+  state.principle = index
+  elapsed = 0
+  const principle = principles[index]
+  dots.forEach((dot,i)=>{
+    dot.setAttribute('aria-current',String(index===i))
+    quotes[i].setAttribute('aria-hidden',String(index!==i))
+  })
+  one('#number').textContent = String(index+1).padStart(2,'0')
+  one<HTMLImageElement>('#placeholder').src = prefix+principle.poster
+  sculpture?.select(principle.id as Form,!motion.matches)
+  updateTimer()
+}
+function updateTimer() {
+  // A full ring represents the time remaining.
+  pager.style.setProperty('--time',String(elapsed/period))
+}
+function tick(time:number) {
+  elapsed += Math.max(0,time-last)
+  last = time
+  if (elapsed>=period) selectPrinciple(state.principle+1)
+  updateTimer()
+  ticker = requestAnimationFrame(tick)
+}
+function updateMotion() {
+  const running = !document.hidden && heroVisible && !state.stopped
+  sculpture?.run(running)
+  cancelAnimationFrame(ticker)
+  if (running && !hover && !focused) {
+    last = performance.now()
+    ticker = requestAnimationFrame(tick)
+  }
+  pause.classList.toggle('stopped',state.stopped)
+  pause.setAttribute('aria-label',state.stopped?'Play animation':'Pause animation')
+}
+function chooseExperience(index:number) {
+  state.experience = index
+  tabs.forEach((tab,i)=>{
+    tab.setAttribute('aria-selected',String(i===index))
+    tab.tabIndex = i===index?0:-1
+    posters[i].hidden = i!==index
+  })
+  const project = xr.experiences[index]
+  const fallback = one<HTMLImageElement>('#visor')
+  fallback.alt = project.alt
+  fallback.src = prefix+project.poster
+  vr.classList.toggle('dental',project.id==='dental')
+  headset?.select(index,!motion.matches)
+}
+function pauseReels() {videos.forEach(video=>video.pause())}
+async function toggleReel(index:number) {
+  const video = videos[index]
+  if (!video.paused) return video.pause()
+  pauseReels()
+  if (!video.hasAttribute('src')) video.src = prefix+mobile.projects[index].video
+  try {
+    await video.play()
+  } catch(error) {
+    if ((error as Error).name !== 'AbortError') {
+      video.controls = true
+      video.style.pointerEvents = 'auto'
+      devices[index].classList.add('native-controls')
+    }
+  }
+}
+
+one('#prev').onclick = ()=>selectPrinciple(state.principle-1)
+one('#next').onclick = ()=>selectPrinciple(state.principle+1)
+dots.forEach((dot,i)=>dot.onclick=()=>selectPrinciple(i))
+pager.onkeydown = event=>{
+  if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return
+  event.preventDefault()
+  selectPrinciple(event.key==='Home'?0:event.key==='End'?dots.length-1:state.principle+(event.key==='ArrowRight'?1:-1))
+  dots[state.principle].focus({preventScroll:true})
+}
+pause.onclick = ()=>{state.stopped=!state.stopped;updateMotion()}
+pager.onpointerenter = event=>{hover=event.pointerType==='mouse';updateMotion()}
+pager.onpointerleave = ()=>{hover=false;updateMotion()}
+pager.addEventListener('focusin',event=>{focused=(event.target as Element).matches(':focus-visible');updateMotion()})
+pager.addEventListener('focusout',()=>{focused=false;updateMotion()})
+hero.onpointermove = event=>{
+  if (event.pointerType !== 'touch') sculpture?.point(event.clientX/innerWidth*2-1,event.clientY/innerHeight*2-1)
+}
+hero.onpointerleave = ()=>sculpture?.point(0,0)
+tabs.forEach((tab,i)=>{
+  tab.onclick = ()=>chooseExperience(i)
+  tab.onkeydown = event=>{
+    if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return
+    event.preventDefault()
+    const index = event.key==='Home'?0:event.key==='End'?tabs.length-1:(i+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length
+    chooseExperience(index)
+    tabs[index].focus({preventScroll:true})
+  }
+})
+
+videos.forEach((video,i)=>{
+  const device = devices[i]
+  const update = ()=>{
+    device.classList.toggle('playing',!video.paused)
+    device.setAttribute('aria-label',(video.paused?'Play ':'Pause ')+mobile.projects[i].name+' screen sequence')
+  }
+  device.onclick = ()=>{if (!video.controls) void toggleReel(i)}
+  video.onplay = update
+  video.onpause = update
+  video.onended = ()=>{video.currentTime=0;update()}
+})
+const videoObserver = new IntersectionObserver(entries=>{
+  for (const entry of entries) if (entry.intersectionRatio<.18) (entry.target as HTMLVideoElement).pause()
+},{threshold:.18})
+videos.forEach(v=>videoObserver.observe(v))
+function railState() {
+  back.disabled = rail.scrollLeft<2
+  forward.disabled = rail.scrollWidth-rail.clientWidth-rail.scrollLeft<2
+}
+function stepRail(direction:number) {
+  const step = articles[1].offsetLeft-articles[0].offsetLeft
+  const current = rail.scrollLeft/step
+  const target = direction>0?Math.floor(current+.05)+1:Math.ceil(current-.05)-1
+  rail.scrollTo({left:step*target})
+}
+back.onclick = ()=>stepRail(-1)
+forward.onclick = ()=>stepRail(1)
+rail.onscroll = railState
+
+function clamp(t:number){return Math.max(0,Math.min(1,t))}
+function ease(t:number){return 1-(1-clamp(t))**3}
+let scheduled = false
+function layout(){
+  scheduled = false
+  const gameRect = gaming.getBoundingClientRect()
+  const xrRect = vr.getBoundingClientRect()
+  const appRect = rail.getBoundingClientRect()
+  const contactRect = contacts.getBoundingClientRect()
+  const end = contactRect.top < innerHeight - Math.min(120,contactRect.height*.5)
+  const h = innerHeight
+  const progress = (rect:DOMRect)=>clamp((h-rect.top)/(h+rect.height))
+  header.classList.toggle('scrolled',scrollY>35)
+  if (!header.contains(document.activeElement) || !document.activeElement?.matches(':focus-visible')) {
+    header.classList.toggle('away',end)
+    header.inert = end
+  }
+  if (gameRect.top<h && gameRect.bottom>0) {
+    const p = motion.matches ? 0.5 : progress(gameRect)
+    gaming.style.setProperty('--push',String(1+.072*p))
+    gaming.style.setProperty('--lift',(1-ease(p*2.35))*72+'%')
+    gaming.style.setProperty('--second',(1-ease((p-.08)*2.33))*76+'%')
+  }
+  if (xrRect.top<h && xrRect.bottom>0) {
+    const p = motion.matches ? 0.5 : progress(xrRect)
+    vr.style.setProperty('--push',String(1.065-.06*p))
+    vr.style.setProperty('--lift',(1-ease(p*2.25))*44+'%')
+    headset?.pose(p)
+  }
+  if (appRect.top<h+50 && appRect.bottom>0) {
+    const progress = (h-appRect.top)/Math.min(h*.65,appRect.height*.88)
+    articles.forEach((item,i)=>{
+      const remaining = motion.matches?0:1-ease((progress-i*.085)*1.2)
+      item.style.transform = remaining>.001
+        ? `translateX(${remaining*(narrow.matches?65:235)}%) rotate(${remaining*(10+5*i)}deg)`:''
+    })
+  }
+}
+function requestLayout() {
+  if (!scheduled) requestAnimationFrame(layout)
+  scheduled = true
+}
+motion.onchange = ()=>{state.stopped=motion.matches;updateMotion();requestLayout()}
+window.addEventListener('scroll',requestLayout,{passive:true})
+window.addEventListener('resize',()=>{requestLayout();railState()})
+header.addEventListener('focusout',requestLayout)
+document.addEventListener('visibilitychange',()=>{
+  if (document.hidden) pauseReels()
+  updateMotion()
+})
+new IntersectionObserver(([entry])=>{heroVisible=entry.isIntersecting;updateMotion()}).observe(hero)
+layout()
+railState()
+updateMotion()
+
+// Progressive enhancement. Leave the matching poster visible on unsupported GPUs.
+function lost(event:Event) { (event.target as HTMLCanvasElement).classList.remove('ready') }
+formCanvas.addEventListener('webglcontextlost',lost)
+headsetCanvas.addEventListener('webglcontextlost',lost)
+if ('WebGL2RenderingContext' in window && formCanvas.getContext('webgl2', {
+  alpha:true,antialias:true,powerPreference:'low-power'
+})) {
+  import('./sculpture').then(({sculpture:create})=>{
+    sculpture = create(formCanvas,principles[state.principle].id as Form)
+    updateMotion()
+  }).catch(error=>console.warn('Using sculpture poster',error))
+  const observer = new IntersectionObserver(async ([entry])=>{
+    if (!entry.isIntersecting) return
+    observer.disconnect()
+    try {
+      const module = await import('./headset')
+      headset = await module.headset(headsetCanvas,prefix,xr)
+      headset.select(state.experience,false)
+      requestLayout()
+    } catch(error) {console.warn('Using headset poster',error)}
+  },{rootMargin:'550px'})
+  observer.observe(vr)
+}
