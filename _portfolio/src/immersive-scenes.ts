@@ -178,25 +178,60 @@ export function buildChapter(chapter: Chapter, root: Group, state: SceneState, o
       break
     }
     case 'Gaming': {
-      room(group, 0x392a40, 0x6d4b44)
-      block(group, [2.9, .045, 2.5], [0, .023, -2.3], 0x9b6752, .02)
-      block(group, [2.72, .58, .59], [0, .39, -3.91], 0x52322b)
-      for (const x of [-.9, 0, .9]) block(group, [.875, .44, .03], [x, .4, -3.604], 0x644136)
-      block(group, [2.77, 1.58, .15], [0, 1.76, -3.95], 0x17141c, .05)
+      const preview = new Group()
+      group.add(preview)
+      room(preview, 0x392a40, 0x6d4b44)
+      block(preview, [2.9, .045, 2.5], [0, .023, -2.3], 0x9b6752, .02)
+      block(preview, [2.72, .58, .59], [0, .39, -3.91], 0x52322b)
+      for (const x of [-.9, 0, .9]) block(preview, [.875, .44, .03], [x, .4, -3.604], 0x644136)
+      block(preview, [2.77, 1.58, .15], [0, 1.76, -3.95], 0x17141c, .05)
       const screen = new Mesh(new PlaneGeometry(2.65, 1.49), imageMaterial(content.gaming.screen))
       screen.position.set(0, 1.76, -3.867)
-      group.add(screen)
+      preview.add(screen)
       const lamp = new Mesh(new CylinderGeometry(.23, .30, .22, 24),
         new MeshStandardMaterial({color: 0xff7d2a, emissive: 0xff6b1e, emissiveIntensity: .34}))
       lamp.position.set(-1.72, 1.04, -3.63)
-      group.add(lamp)
-      block(group, [.12, .36, .12], [-1.72, .77, -3.63], 0x684335)
-      block(group, [3.2, .45, .8], [0, .22, -1.02], 0x994727, .15)
+      preview.add(lamp)
+      block(preview, [.12, .36, .12], [-1.72, .77, -3.63], 0x684335)
+      block(preview, [3.2, .45, .8], [0, .22, -1.02], 0x994727, .15)
       for (const side of [-1, 1]) {
-        device(group, .36, .71, side * 1.06, 1.42, -2.52, -side * .19,
+        device(preview, .36, .71, side * 1.06, 1.42, -2.52, -side * .19,
           controllerMaterial(side < 0 ? '#1686ff' : '#ff8629'))
       }
-      label(group, 2.42, .18, 0, 2.72, -3.87).write([content.gaming.credit], 70, '#fff5ed')
+      const credit = label(group, 2.42, .18, 0, 2.72, -3.87)
+      credit.write([content.gaming.credit], 70, '#fff5ed')
+
+      let closed = false
+      release = () => { closed = true }
+      void import('./lounge').then(async ({createLounge}) => {
+        if (closed) return
+        const {group: lounge, players} = await createLounge(assets, content.gaming)
+        // No GPU resources have been uploaded until the first render. The
+        // session's normal scene traversal disposes both groups once attached.
+        if (closed) return
+        lounge.scale.setScalar(1.06)
+        lounge.position.z = -5.04
+        // Close the sides, ceiling and rear beyond the flat page's field of view.
+        for (const side of [-1, 1]) {
+          block(lounge, [.14, 4.5, 8.2], [side * 6.04, 2.2, 3.44], 0x392a45)
+          const strip = block(lounge, [.04, .025, 7.8], [side * 4.64, 4.33, 3.45], 0xffe3cf)
+          strip.material.emissive.setHex(0xffc9ae)
+          const sconce = block(lounge, [.095, .85, .065], [side * 1.92, 2.05, 7.38], 0xffbb88)
+          sconce.material.emissive.setHex(0xff9752)
+        }
+        block(lounge, [12, .14, 8.1], [0, 4.43, 3.44], 0x281b35)
+        block(lounge, [12, 4.5, .14], [0, 2.2, 7.48], 0x322039)
+        // Both hands sit beside the table and behind the navigation at z = -2.
+        players.forEach((player, i) => {
+          const side = i * 2 - 1
+          player.position.set(side * 1.67, 1.58, 2.15)
+          player.rotation.set(-.07, -side * .52, -side * .15)
+        })
+        credit.surface.position.set(0, 3.56, -5.02)
+        credit.surface.scale.setScalar(1.45)
+        group.add(lounge)
+        preview.visible = false
+      }).catch(error => console.warn('Using the immersive gaming preview', error))
       break
     }
     case 'VR': {

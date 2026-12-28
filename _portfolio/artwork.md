@@ -1,6 +1,6 @@
 # Portfolio artwork
 
-The built-in image generation tool produced the background and foreground assets below. The WebP exports live in `assets/portfolio/`. The Weekend hub, mobile and VR screens are project materials. The orange sculptures are procedural Three.js geometry.
+The three generated WebP illustrations below are fallback assets for browsers without WebGL, lost contexts and loading failures. The live site uses Paper Lee’s own hand model exported from the Volley Blender project, procedural Three.js room and device models, and original project imagery on the displays. The WebP exports live in `assets/portfolio/`.
 
 ## room.webp
 

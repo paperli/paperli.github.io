@@ -17,6 +17,44 @@ async function reveal(page,selector) {
   await delay(page)
 }
 const selected = page=>page.locator('#number').textContent()
+async function checkScene(page,id,fallback,render3d) {
+  if (render3d) await page.waitForSelector('#'+id+'.ready')
+  const canvas=page.locator('#'+id)
+  const visible=locator=>locator.evaluate(el=>{
+    const style=getComputedStyle(el)
+    return style.opacity==='1' && style.visibility==='visible'
+  })
+  assert.equal(await visible(canvas),render3d,id+' visibility')
+  assert.equal(await visible(page.locator(fallback).first()),!render3d,id+' fallback')
+  if (render3d) assert(await canvas.evaluate(el=>!!el.getContext('webgl2') && el.width>0 && el.height>0))
+}
+
+// A ready canvas can still have both hands outside the camera frustum.
+// Sample the two microphone colors in the lower part of the final frame.
+async function checkPlayers(page,width,height) {
+  await page.setViewportSize({width,height})
+  await reveal(page,'.game-stage')
+  const stage=page.locator('#lounge')
+  const rect=await stage.boundingBox()
+  assert(rect.height<=height+1,'Whole TV stage fits '+width+'×'+height)
+  const image=await stage.screenshot()
+  const [blue,orange]=await page.evaluate(async src=>{
+    const img=new Image()
+    img.src='data:image/png;base64,'+src
+    await img.decode()
+    const ctx=new OffscreenCanvas(160,100).getContext('2d')
+    ctx.drawImage(img,0,0,160,100)
+    const rgba=ctx.getImageData(0,48,160,43).data
+    let blue=0,orange=0
+    for(let i=0;i<rgba.length;i+=4) {
+      const x=i/4%160
+      if(x<56 && rgba[i]<75 && rgba[i+1]>90 && rgba[i+2]>235) blue++
+      if(x>104 && rgba[i]>240 && rgba[i+1]>90 && rgba[i+1]<185 && rgba[i+2]<76) orange++
+    }
+    return [blue,orange]
+  },image.toString('base64'))
+  assert(blue>26 && orange>26,'Both controllers at '+width+'×'+height)
+}
 async function exercise(page,render3d) {
   if(render3d) await page.waitForSelector('#sculpture.ready')
   else assert.equal(await page.locator('canvas.ready').count(),0)
@@ -34,11 +72,12 @@ async function exercise(page,render3d) {
   await page.click('.scroll-link')
   await delay(page)
   assert.equal(new URL(page.url()).hash,'#work')
+  await checkScene(page,'lounge','.players',render3d)
   await page.waitForFunction(()=>Array.from(document.querySelectorAll('.player>img')).every(img=>img.naturalWidth>0 && img.clientHeight>0))
   const hub = await page.locator('.hub').boundingBox()
   assert(hub.y>60 && hub.y+hub.height<=900)
   await reveal(page,'.xr')
-  if(render3d) await page.waitForSelector('#headset.ready')
+  await checkScene(page,'headset','.vr-lab',render3d)
   await page.click('#tab-1')
   assert.equal(await page.locator('#tab-1').getAttribute('aria-selected'),'true')
   assert.match(await page.locator('[role=tabpanel]:visible').textContent(),/Dental/)
@@ -46,6 +85,7 @@ async function exercise(page,render3d) {
   await page.keyboard.press('ArrowLeft')
   assert.match(await page.locator('[role=tabpanel]:visible').textContent(),/test drive/)
   await reveal(page,'.mobile')
+  await checkScene(page,'phones','.device video',render3d)
   for (let i=0;i<3;i++) {
     await page.locator('.device').nth(i).click()
     await page.waitForFunction(i=>document.querySelectorAll('video')[i].currentTime>0.08,i)
@@ -100,6 +140,8 @@ try {
   console.log('WebGL, navigation, keyboard, tabs, all reels, contact handoff, CV OK')
   await responsive(page)
   console.log('Responsive layout and app navigation OK')
+  for (const size of [[1440,900],[390,844],[667,375],[844,390],[2560,1080]]) await checkPlayers(page,...size)
+  console.log('Visible 3D controllers on portrait, landscape and wide displays OK')
   await page.close()
   const animated=await open(browser)
   await animated.waitForSelector('#sculpture.ready')
@@ -114,11 +156,24 @@ try {
   await delay(animated)
   assert.notEqual(await progress(),paused)
   console.log('Autoplay, pause and resume OK')
+  const stage=animated.locator('.gaming')
+  for (const offset of [-.46,.43,-.46]) {
+    await stage.evaluate((el,offset)=>scrollTo({top:el.offsetTop+innerHeight*offset,behavior:'instant'}),offset)
+    await delay(animated)
+    await checkScene(animated,'lounge','.players',true)
+    const phase=await stage.evaluate(el=>['--tv-light','--player-one','--player-two'].map(p=>Number(el.style.getPropertyValue(p))))
+    assert.deepEqual(phase,offset<0?[0,1,1]:[1,0,0])
+  }
+  console.log('TV assembly and reversal OK')
 } finally { await browser.close() }
 const fallback=await chromium.launch({channel:'chrome',args:['--disable-webgl']})
 try {
   const page=await open(fallback,{reducedMotion:'reduce'})
   await exercise(page,false)
+  await page.setViewportSize({width:844,height:390})
+  await reveal(page,'.game-stage')
+  const tv=await page.locator('.hub').boundingBox()
+  assert(tv.y>(await page.locator('header').boundingBox()).height && tv.y+tv.height<390)
   console.log('No-WebGL fallback OK')
 } finally {await fallback.close()}
 assert.deepEqual(failures,[])

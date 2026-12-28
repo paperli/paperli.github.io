@@ -63,6 +63,7 @@
     "credit": "Weekend Games · Volley",
     "background": "room.webp",
     "screen": "weekend.webp",
+    "controller": "models/controller.glb",
     "modelImage": "player.webp",
     "alt": "The Weekend Games hub on TV, with two phones as game controllers"
   },

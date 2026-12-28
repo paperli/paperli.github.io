@@ -6,7 +6,7 @@ const port = Number(process.env.PORT||4173)
 const server = createServer((request,response)=>{
   let path = new URL(request.url,'http://localhost').pathname
   if (path === '/') path = '/index.html'
-  if (!/^\/(?:index\.html|assets\/(?:portfolio\/[\w.-]+|raw\/cv\.pdf))$/.test(path)) return response.writeHead(404).end()
+  if (!/^\/(?:index\.html|assets\/(?:portfolio\/(?:models\/[\w-]+\.glb|[\w.-]+)|raw\/cv\.pdf))$/.test(path)) return response.writeHead(404).end()
   const file = new URL('..'+path,import.meta.url)
   const info = statSync(file,{throwIfNoEntry:false})
   if (!info?.isFile()) return response.writeHead(404).end()

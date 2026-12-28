@@ -1,5 +1,5 @@
 import {build} from 'esbuild'
-import {copyFile,readFile,writeFile} from 'node:fs/promises'
+import {copyFile,readFile,writeFile,readdir,unlink} from 'node:fs/promises'
 const out = '../assets/portfolio/'
 const {name,role,bio,contacts,principles,gaming,xr,mobile} = JSON.parse(await readFile('content.json','utf8'))
 const prefix = '/assets/portfolio/'
@@ -99,6 +99,7 @@ const page = `<!DOCTYPE html>
         </div>
         <div class="work-copy"><h2>${gaming.title}</h2><p>${gaming.credit}</p></div>
         <div class="players" aria-hidden="true">${player('one')}${player('two')}</div>
+        <canvas id="lounge" aria-hidden="true"></canvas>
       </div>
     </section>
 
@@ -120,6 +121,7 @@ const page = `<!DOCTYPE html>
     </section>
 
     <section class="mobile" aria-label="${mobile.title}">
+      <canvas id="phones" aria-hidden="true"></canvas>
       <div class="work-copy"><h2>${mobile.title}</h2>
         <div class="rail-controls">${arrow('back','left','Previous app')}${arrow('forward','right','Next app')}</div>
       </div>
@@ -152,9 +154,14 @@ for (const [path,filename,name] of fonts) {
   await writeFile(out+name+'-license.txt',cleanLines(await readFile(`node_modules/${path}/LICENSE`,'utf8')))
 }
 await copyFile('node_modules/three/LICENSE',out+'three-license.txt')
-await build({
+const {metafile} = await build({
   entryPoints:['src/app.ts'],bundle:true,format:'esm',splitting:true,
-  target:'es2022',minify:true,outdir:out,chunkNames:'[name]',legalComments:'inline',
+  target:'es2022',minify:true,outdir:out,chunkNames:'[name]-[hash]',metafile:true,legalComments:'inline',
   // Emit the bundled GLSL sources as string literals in the generated JS.
   supported:{'template-literal':false},logLevel:'info',
 })
+// Only remove obsolete shared chunks produced by esbuild in the portfolio directory.
+const current = new Set(Object.keys(metafile.outputs).map(path => path.split('/').pop()))
+for (const name of await readdir(out)) {
+  if (/^(?:chunk|lounge|phones|headset|sculpture|immersive)(?:-[A-Z0-9]{8})?\.js$/.test(name) && !current.has(name)) await unlink(out+name)
+}

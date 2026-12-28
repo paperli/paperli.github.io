@@ -4,6 +4,7 @@ import {
   ShapeGeometry, SRGBColorSpace, TextureLoader, Vector2, WebGLRenderer,
 } from 'three'
 import type content from '../content.json'
+import {createLab} from './lab'
 
 // Trace the same outline for each layer, including the opening for the nose.
 function visorOutline(halfWidth: number, halfHeight: number, corner: number, notch: number, rise: number) {
@@ -63,6 +64,8 @@ export async function headset(canvas: HTMLCanvasElement, prefix: string, xr: typ
     return map
   }))
   const renderer = new WebGLRenderer({canvas, alpha: true, antialias: true, powerPreference: 'low-power'})
+  const lab = createLab()
+  renderer.autoClear = false
   const camera = new PerspectiveCamera(32, 1, .03, 100)
   const scene = new Scene()
   const key = new DirectionalLight(0xfff7ef, 2.3)
@@ -106,17 +109,28 @@ export async function headset(canvas: HTMLCanvasElement, prefix: string, xr: typ
     const aspect = camera.aspect
     // Fill the frame at entry, then size the visor against both viewport axes.
     const closeHeight = Math.min(.35, 2.68 / aspect)
-    const wideHeight = Math.max(3.68 / Math.min(.84 * aspect, .96), 2.45)
+    const short = aspect > 1 && canvas.clientHeight <= 580
+    // Keep both the project link and tabs clear of the shell in landscape.
+    const heightBudget = short ? Math.max(.24, 1 - 213 / canvas.clientHeight) : .46
+    const wideHeight = Math.max(3.68 / Math.min(.84 * aspect, .96), 1.74 / heightBudget)
     const visibleHeight = lerp(closeHeight, wideHeight, reveal)
     const tilt = Math.sin(Math.PI * reveal) * smoothstep(reveal, .16, .48)
     camera.position.set(0, 0, 1.07 + visibleHeight / (2 * halfFov))
-    object.position.y = -reveal * visibleHeight * .022
+    object.position.y = -reveal * visibleHeight * (short ? .052 : .022)
     object.rotation.set(.115 * tilt, -.29 * tilt, -.10 * tilt)
     visorBlend.value = smoothstep(reveal, .035, .76)
+    // Each camera has its own projection. Pulling the visor back can never
+    // clip its geometry into the walls or benches of the room behind it.
+    renderer.clear()
+    if (reveal > 0) {
+      lab.pose(aspect, reveal)
+      renderer.render(lab.scene, lab.camera)
+      renderer.clearDepth()
+    }
     renderer.render(scene, camera)
   }
 
-  const resize = new ResizeObserver(() => {
+  function resize() {
     const {clientWidth: width, clientHeight: height} = canvas
     if (!width || !height) return
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6, Math.sqrt(1400000 / (width * height))))
@@ -125,9 +139,10 @@ export async function headset(canvas: HTMLCanvasElement, prefix: string, xr: typ
     camera.aspect = width / height
     camera.updateProjectionMatrix()
     draw()
-    canvas.classList.add('ready')
-  })
-  resize.observe(canvas)
+    if (!renderer.getContext().isContextLost()) canvas.classList.add('ready')
+  }
+  new ResizeObserver(resize).observe(canvas)
+  canvas.addEventListener('webglcontextrestored',resize)
 
   return {
     select(index: number) {

@@ -14,7 +14,9 @@ const vr = one('.xr')
 const header = one('header')
 const contacts = one('footer nav')
 const formCanvas = one<HTMLCanvasElement>('#sculpture')
+const loungeCanvas = one<HTMLCanvasElement>('#lounge')
 const headsetCanvas = one<HTMLCanvasElement>('#headset')
+const phonesCanvas = one<HTMLCanvasElement>('#phones')
 const quotes = all('.quote')
 const pause = one('#motion')
 const pager = one('.pager')
@@ -31,6 +33,8 @@ const forward = one<HTMLButtonElement>('#forward')
 type Form = Parameters<typeof import('./sculpture').sculpture>[1]
 let sculpture: ReturnType<typeof import('./sculpture').sculpture> | undefined
 let headset: Awaited<ReturnType<typeof import('./headset').headset>> | undefined
+let lounge: Awaited<ReturnType<typeof import('./lounge').lounge>> | undefined
+let phones: Awaited<ReturnType<typeof import('./phones').phones>> | undefined
 const state = {principle:0,experience:0,stopped:motion.matches}
 const period = 9000
 let elapsed = 0, last = 0, ticker = 0, heroVisible = true, hover = false, focused = false
@@ -192,12 +196,15 @@ function layout(){
     }
     const room = settle(0, .6)
     const screen = settle(.30, .67)
+    const left = 1 - settle(.33, .84)
+    const right = 1 - settle(.46, 1)
     gaming.style.setProperty('--room-scale', String(1.09 - room * .053))
     gaming.style.setProperty('--room-light', String(.59 + room * .41))
     gaming.style.setProperty('--tv-height', String(.025 + screen * .975))
     gaming.style.setProperty('--tv-light', String(screen))
-    gaming.style.setProperty('--player-one', String(1 - settle(.33, .84)))
-    gaming.style.setProperty('--player-two', String(1 - settle(.46, 1)))
+    gaming.style.setProperty('--player-one', String(left))
+    gaming.style.setProperty('--player-two', String(right))
+    lounge?.pose(room,screen,left,right)
   }
   if (xrRect.top<h && xrRect.bottom>0) {
     const distance = clamp(-xrRect.top / (h * .76))
@@ -207,18 +214,21 @@ function layout(){
     vr.style.setProperty('--fallback-visor',String(clamp((reveal - .21) / .38)))
     vr.style.setProperty('--fallback-scale',String(1 + (1-reveal)**2 * 2.6))
     vr.style.setProperty('--room',String(clamp((reveal - .14) / .58)))
-    vr.style.setProperty('--caption',String(clamp((reveal - .46) / .43)))
-    vr.style.setProperty('--tab-rise',Math.round(reveal * 11) + 'svh')
+    vr.style.setProperty('--caption',String(clamp((reveal - .73) / .24)))
+    vr.style.setProperty('--tab-rise',Math.round(reveal * 5) + 'svh')
     vr.style.setProperty('--fallback-mask',String(clamp((reveal - .11) / .61)))
     headset?.pose(reveal)
   }
   if (appRect.top<h+50 && appRect.bottom>0) {
     const progress = (h-appRect.top)/Math.min(h*.65,appRect.height*.88)
-    articles.forEach((item,i)=>{
+    const remainingByDevice = articles.map((item,i)=>{
       const remaining = motion.matches?0:1-ease((progress-i*.085)*1.2)
+      const turn = phonesCanvas.classList.contains('ready')?0:remaining*(10+5*i)
       item.style.transform = remaining>.001
-        ? `translateX(${remaining*(narrow.matches?65:235)}%) rotate(${remaining*(10+5*i)}deg)`:''
+        ? `translateX(${remaining*(narrow.matches?65:235)}%) rotate(${turn}deg)`:''
+      return remaining
     })
+    phones?.layout(remainingByDevice)
   }
 }
 function requestLayout() {
@@ -314,9 +324,22 @@ railState()
 updateMotion()
 
 // Progressive enhancement. Leave the matching poster visible on unsupported GPUs.
-function lost(event:Event) { (event.target as HTMLCanvasElement).classList.remove('ready') }
-formCanvas.addEventListener('webglcontextlost',lost)
-headsetCanvas.addEventListener('webglcontextlost',lost)
+function lost(event:Event) {
+  (event.target as HTMLCanvasElement).classList.remove('ready')
+  requestLayout()
+}
+for (const canvas of [formCanvas,loungeCanvas,headsetCanvas,phonesCanvas]) {
+  canvas.addEventListener('webglcontextlost',lost)
+  canvas.addEventListener('webglcontextrestored',requestLayout)
+}
+function near(element: HTMLElement, load: () => Promise<void>) {
+  const observer = new IntersectionObserver(([entry])=>{
+    if (!entry.isIntersecting) return
+    observer.disconnect()
+    load().then(requestLayout).catch(error=>console.warn('Using static work preview',error))
+  },{rootMargin:'550px'})
+  observer.observe(element)
+}
 if ('WebGL2RenderingContext' in window && formCanvas.getContext('webgl2', {
   alpha:true,antialias:true,powerPreference:'low-power'
 })) {
@@ -324,15 +347,17 @@ if ('WebGL2RenderingContext' in window && formCanvas.getContext('webgl2', {
     sculpture = create(formCanvas,principles[state.principle].id as Form)
     updateMotion()
   }).catch(error=>console.warn('Using sculpture poster',error))
-  const observer = new IntersectionObserver(async ([entry])=>{
-    if (!entry.isIntersecting) return
-    observer.disconnect()
-    try {
-      const module = await import('./headset')
-      headset = await module.headset(headsetCanvas,prefix,xr)
-      headset.select(state.experience)
-      requestLayout()
-    } catch(error) {console.warn('Using headset poster',error)}
-  },{rootMargin:'550px'})
-  observer.observe(vr)
+  near(gaming,async ()=>{
+    const module = await import('./lounge')
+    lounge = await module.lounge(loungeCanvas,prefix,content.gaming)
+  })
+  near(vr,async ()=>{
+    const module = await import('./headset')
+    headset = await module.headset(headsetCanvas,prefix,xr)
+    headset.select(state.experience)
+  })
+  near(rail,async ()=>{
+    const module = await import('./phones')
+    phones = await module.phones(phonesCanvas,devices,videos)
+  })
 }

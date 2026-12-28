@@ -68,8 +68,9 @@ header nav {gap:clamp(20px,2.45vw,44px)}
 }
 .xr-enter .icon {width:19px;height:19px}
 .xr-enter[aria-disabled="true"] {opacity:.65}
+.xr-status {position:absolute}
 .xr-status:not(:empty) {
-  position:absolute;top:calc(100% - 4px);right:var(--gutter);max-width:min(32ch,88vw);
+  top:calc(100% - 4px);right:var(--gutter);max-width:min(32ch,88vw);
   padding:12px 16px;border-radius:10px;background:#fff8ee;color:#70300e;
   box-shadow:0 4px 20px #201b1a33;font-size:14px;
 }
@@ -158,7 +159,7 @@ canvas.ready {opacity:1}
 /* Full-width work scenes */
 .game-stage,.mobile {position:relative;isolation:isolate;overflow:clip}
 .gaming {
-  --game-height:max(54vw, min(100svh,68vw));
+  --game-height:100svh;
   --assembly-scroll:48svh;
   position:relative;
   height:calc(var(--game-height) + var(--assembly-scroll));
@@ -185,6 +186,12 @@ h2 {font-size:clamp(48px,5.5vw,112px);font-weight:500;letter-spacing:-.034em;lin
   background:linear-gradient(transparent,#1a0b0b8c 63%,#160a09c7)
 }
 .gaming .work-copy p {color:#f6e6de}
+#lounge,#phones {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.game-stage:has(#lounge.ready) :is(.room,.players) {opacity:0;filter:none}
+.game-stage:has(#lounge.ready)::after {
+  inset:62% 0 0;
+  background:radial-gradient(ellipse 46% 125% at 50% 110%,#100718e6,#1d0e2144 70%,transparent)
+}
 .room {
   position:absolute;left:50%;top:51.3%;width:max(103%,min(180svh,123vw));
   aspect-ratio:1672/941;
@@ -246,6 +253,8 @@ h2 {font-size:clamp(48px,5.5vw,112px);font-weight:500;letter-spacing:-.034em;lin
   transform:translate(-50%,-50%) scale(var(--fallback-scale,1));
 }
 .headset:has(.ready) #visor {visibility:hidden}
+.headset:has(.ready) {filter:none}
+.xr-stage:has(.ready) .vr-lab {visibility:hidden}
 .xr-stage:has(.ready) .vr-world {opacity:0}
 .xr-stage::after {
   content:"";position:absolute;inset:0;pointer-events:none;z-index:3;
@@ -271,7 +280,7 @@ h2 {font-size:clamp(48px,5.5vw,112px);font-weight:500;letter-spacing:-.034em;lin
   background:radial-gradient(ellipse at 35% 30%,#fffaf3,#f3e3d3 85%)
 }
 .mobile .work-copy {position:static;margin-bottom:4vw}
-.rail {display:flex;align-items:start;gap:clamp(20px,4.3vw,96px);justify-content:flex-start}
+.rail {position:relative;display:flex;align-items:start;gap:clamp(20px,4.3vw,96px);justify-content:flex-start}
 .rail-controls {display:none}
 article {flex:0 0 min(23vw,32svh);text-align:center}
 .device {
@@ -283,6 +292,10 @@ article {flex:0 0 min(23vw,32svh);text-align:center}
 }
 .device:focus-visible {border-radius:16.5% / 8.1%}
 .device video {width:100%;height:100%;border-radius:14.7% / 7.3%;object-fit:cover;pointer-events:none}
+.mobile:has(#phones.ready) .device:not(.native-controls) {
+  background:none;box-shadow:none;transform:none;transition:none
+}
+.mobile:has(#phones.ready) .device:not(.native-controls) video {opacity:0}
 .transport {
   display:grid;place-items:center;position:absolute;left:50%;top:50%;
   transform:translate(-50%,-50%);width:clamp(50px,4.5vw,88px);aspect-ratio:1;
@@ -344,7 +357,6 @@ body.links-in-header footer nav:focus-within .contact {opacity:1;transform:none}
   .hero {height:clamp(620px,90svh,88vw)}
   .work-copy {top:calc(var(--bar) + 16px)}
   .xr .work-copy {top:calc(var(--bar) + 10px)}
-  .gaming {--game-height:70vw}
   .room {width:128%;top:48.8%}
   .player {width:19.5%;left:7.5%;bottom:-3%}
   .player.two {right:7.5%}
@@ -389,7 +401,11 @@ body.links-in-header footer nav:focus-within .contact {opacity:1;transform:none}
   .pager .arrow:last-child {margin-left:3px}
   .dot {width:28px}
   #motion {margin-right:-5px}
-  .gaming {--game-height:calc(246px + 110vw + max(0px, (100vw - 450px) * .08));background:#190e1b}
+  .gaming {--game-height:max(100svh,calc(246px + 110vw + max(0px, (100vw - 450px) * .08)));background:#190e1b}
+  .game-stage:has(#lounge.ready)::after {
+    inset:0 0 auto;height:calc(210px + 3vw);
+    background:radial-gradient(ellipse 95% 59% at 10% 48%,#1911278a 40%,transparent 83%)
+  }
   .gaming .work-copy,.xr .work-copy {top:calc(var(--bar) + 26px);left:var(--gutter);bottom:auto;transform:none;text-align:left}
   h2 {font-size:clamp(44px,10vw,72px)}
   .work-copy p {margin-top:8px}
@@ -399,7 +415,7 @@ body.links-in-header footer nav:focus-within .contact {opacity:1;transform:none}
   .player {bottom:-6%;left:13%;width:min(35%,31svh)}
   .player.two {right:13%}
   .vr-lab {object-position:93% 50%}
-  .xr .tabs {bottom:calc(10% + var(--tab-rise,11svh))}
+  .xr .tabs {bottom:calc(10% + var(--tab-rise,5svh))}
   #visor {width:81%}
   .tabs button {width:102px}
   .tabs {bottom:10%}
@@ -438,6 +454,48 @@ body.links-in-header footer nav:focus-within .contact {opacity:1;transform:none}
   .hero {height:116svh;min-height:515px}
   h1 {font-size:min(6.18vw,13svh)}
   .hero-footer {height:78px}
+}
+@media(min-width:760px) and (max-aspect-ratio:17/20) {
+  .gaming .work-copy {top:calc(var(--bar) + 26px);left:var(--gutter);bottom:auto;transform:none;text-align:left}
+  .game-stage:has(#lounge.ready)::after {display:none}
+  .room {width:180%;top:calc(212px + 39vw)}
+  .player {width:30%;left:12%}
+  .player.two {right:12%}
+}
+@media(min-aspect-ratio:37/20) and (min-width:760px) {
+  .gaming h2 {font-size:min(5.5vw,9svh)}
+  .room {top:calc(var(--bar) + 12px + 21.1vw);width:103%}
+  .player {width:min(18.5vw,35svh)}
+}
+@media(orientation:landscape) and (max-height:580px) {
+  :root {--bar:56px}
+  .gaming {--game-height:100svh}
+  .gaming .work-copy {
+    top:auto;bottom:6%;left:50%;transform:translateX(-50%);text-align:center
+  }
+  .gaming h2 {font-size:clamp(26px,8.5svh,46px)}
+  .gaming .work-copy p {font-size:clamp(13px,3.4svh,17px);margin-top:6px}
+  .game-stage:has(#lounge.ready)::after {
+    inset:60% 0 0;height:auto;
+    background:radial-gradient(ellipse 45% 145% at 50% 120%,#0d0513f2,#1f0e2859 68%,transparent)
+  }
+  .room {width:max(105%,174svh);top:calc(66px + max(21.5vw,35.6svh));left:50%}
+  .player {width:min(21vw,35svh);left:11%;bottom:-8%}
+  .player.two {right:11%}
+  .xr .work-copy {top:calc(var(--bar) + 8px)}
+  .xr h2 {font-size:28px}
+  .xr .work-copy p {font-size:14px;margin-top:5px}
+  .xr .tabs {bottom:5%}
+  .xr .tabs button {height:44px}
+  #visor {width:min(76%,72svh);top:55%}
+  .mobile {padding:calc(var(--bar) + 18px) var(--gutter) 6vw;gap:22px;align-items:center;flex-direction:row-reverse;justify-content:space-between}
+  .mobile .work-copy {margin:0;flex:1}
+  .mobile h2 {font-size:clamp(30px,5.7vw,54px);max-width:3.7em}
+  .rail {overflow:visible;gap:3vw;padding:0}
+  .rail-controls {display:none}
+  article {flex:none;width:min(18.5vw,34svh);min-width:0}
+  h3 {font-size:clamp(16px,2.3vw,21px);margin-top:18px}
+  article p {font-size:13px}
 }
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after {scroll-behavior:auto!important;transition:none!important}
