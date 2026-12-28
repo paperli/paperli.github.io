@@ -45,7 +45,7 @@ header,header nav,.identity,.contact,.hero-footer,.scroll-link,.pager,.tabs,.lab
 header {
   position:fixed;top:0;left:0;right:0;z-index:10;height:var(--bar);
   padding:0 var(--gutter);justify-content:space-between;
-  transition:opacity .4s ease, transform .5s var(--ease);
+  transition:opacity .56s ease, transform .76s var(--ease);
 }
 header::before {
   content:"";position:absolute;inset:0;z-index:-1;opacity:0;
@@ -53,7 +53,7 @@ header::before {
   transition:opacity .35s
 }
 header.scrolled::before {opacity:1}
-header.away {opacity:0;pointer-events:none;transform:translateY(18px)}
+header.away {opacity:0;pointer-events:none;transform:translateY(56px)}
 .identity {gap:11px;min-height:44px}
 .identity img {width:37px;height:auto;transition:transform .4s var(--ease)}
 .identity strong {font-size:22px;letter-spacing:-.032em;font-weight:650}
@@ -254,9 +254,9 @@ footer .contact .icon {width:1em;height:1em}
 footer .contact .small-icon {display:grid;place-items:center;width:24px;flex:none}
 footer .small-icon .icon {width:19px;height:19px}
 footer .cv>.icon {visibility:hidden}
-footer .contact {transition:opacity .38s ease,transform .55s var(--ease)}
+footer .contact {transition:opacity .55s ease,transform .86s var(--ease)}
 body.links-in-header footer .contact {
-  opacity:0;transform:translateY(-22px);
+  opacity:0;transform:translateY(calc(-1 * clamp(64px,8vw,112px)));
 }
 footer .contact:nth-child(2) {transition-delay:45ms}
 footer .contact:nth-child(3) {transition-delay:90ms}
