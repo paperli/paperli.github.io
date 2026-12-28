@@ -34,6 +34,26 @@ function housingLayer(shape: Shape, depth: number, bevel: number, z: number, col
   return mesh
 }
 
+export function createVisor() {
+  const object = new Group()
+  object.add(
+    housingLayer(visorOutline(1.69, .79, .38, .51, .41), .48, .065, .44, 0xe2e0db),
+    housingLayer(visorOutline(1.63, .73, .32, .52, .44), .038, .034, .983, 0x201f22),
+  )
+  const width = 1.59
+  const height = .69
+  const geometry = new ShapeGeometry(visorOutline(width, height, .29, .53, .45), 24)
+  const positions = geometry.getAttribute('position')
+  const uv = geometry.getAttribute('uv')
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, .5 + positions.getX(i) / (2 * width), .5 - positions.getY(i) / (2 * height))
+  }
+  const display = new Mesh(geometry, new MeshBasicMaterial({toneMapped: false}))
+  display.position.z = 1.062
+  object.add(display)
+  return {object, display}
+}
+
 export async function headset(canvas: HTMLCanvasElement, prefix: string, xr: typeof content.xr) {
   const loader = new TextureLoader()
   const maps = await Promise.all(xr.experiences.map(async experience => {
@@ -49,25 +69,10 @@ export async function headset(canvas: HTMLCanvasElement, prefix: string, xr: typ
   key.position.set(-4, 7, 3)
   const rim = new DirectionalLight(0xddeeff, 3.5)
   rim.position.set(4, 2, -2)
-  const object = new Group()
-  object.add(
-    housingLayer(visorOutline(1.69, .79, .38, .51, .41), .48, .065, .44, 0xe2e0db),
-    housingLayer(visorOutline(1.63, .73, .32, .52, .44), .038, .034, .983, 0x201f22),
-  )
+  const {object, display} = createVisor()
   scene.add(object, new HemisphereLight(0xf0f4ff, 0x706271, 2), key, rim)
-
-  const displayWidth = 1.59
-  const displayHeight = .69
-  const geometry = new ShapeGeometry(visorOutline(displayWidth, displayHeight, .29, .53, .45), 24)
-  const positions = geometry.getAttribute('position')
-  const uv = geometry.getAttribute('uv')
-  for (let i = 0; i < uv.count; i++) {
-    uv.setXY(i, .5 + positions.getX(i) / (2 * displayWidth), .5 - positions.getY(i) / (2 * displayHeight))
-  }
-  const screen = new MeshBasicMaterial({map: maps[0], toneMapped: false})
-  const display = new Mesh(geometry, screen)
-  display.position.z = 1.062
-  object.add(display)
+  const screen = display.material
+  screen.map = maps[0]
   const viewport = {value: new Vector2(1, 1)}
   const imageAspect = {value: 4 / 3}
   const visorBlend = {value: 0}

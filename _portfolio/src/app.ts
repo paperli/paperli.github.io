@@ -1,4 +1,6 @@
-import {mobile,principles,xr} from '../content.json'
+import content from '../content.json'
+
+const {mobile, principles, xr} = content
 
 const one = <T extends HTMLElement = HTMLElement>(selector:string)=>document.querySelector<T>(selector)!
 const all = <T extends HTMLElement = HTMLElement>(selector:string)=>Array.from(document.querySelectorAll<T>(selector))
@@ -32,6 +34,7 @@ let headset: Awaited<ReturnType<typeof import('./headset').headset>> | undefined
 const state = {principle:0,experience:0,stopped:motion.matches}
 const period = 9000
 let elapsed = 0, last = 0, ticker = 0, heroVisible = true, hover = false, focused = false
+let immersiveActive = false
 
 // Input actions are shared between click, touch and keyboard paths.
 function selectPrinciple(index:number) {
@@ -60,7 +63,7 @@ function tick(time:number) {
   ticker = requestAnimationFrame(tick)
 }
 function updateMotion() {
-  const running = !document.hidden && heroVisible && !state.stopped
+  const running = !document.hidden && !immersiveActive && heroVisible && !state.stopped
   sculpture?.run(running)
   cancelAnimationFrame(ticker)
   if (running && !hover && !focused) {
@@ -231,6 +234,81 @@ document.addEventListener('visibilitychange',()=>{
   updateMotion()
 })
 new IntersectionObserver(([entry])=>{heroVisible=entry.isIntersecting;updateMotion()}).observe(hero)
+
+async function enableImmersiveEntry() {
+  const xrSystem = navigator.xr
+  if (!isSecureContext || window.top !== window || !xrSystem) return
+  if (!await xrSystem.isSessionSupported('immersive-vr').catch(() => false)) return
+
+  const [immersive, sculptures, visors] = await Promise.all([
+    import('./immersive'), import('./sculpture'), import('./headset'),
+  ])
+  const entry = one<HTMLButtonElement>('#xr-enter')
+  const status = one('.xr-status')
+  const chapters = [
+    ['Principles', hero], ['Gaming', gaming], ['VR', vr],
+    ['Apps', one('.mobile')], ['About', one('footer')],
+  ] as const
+  entry.hidden = false
+  entry.addEventListener('click', async () => {
+    if (entry.getAttribute('aria-disabled') === 'true') return
+    entry.setAttribute('aria-disabled','true')
+    status.textContent = ''
+    const returnScroll = scrollY
+    const chapter = chapters.find(([, element]) => {
+      const rect = element.getBoundingClientRect()
+      return rect.top <= innerHeight / 2 && rect.bottom >= innerHeight / 2
+    })?.[0] ?? 'Principles'
+    let session: XRSession | undefined
+    let contactId: string | undefined
+    try {
+      session = await xrSystem.requestSession('immersive-vr', {optionalFeatures:['local-floor']})
+      immersiveActive = true
+      pauseReels()
+      updateMotion()
+      const close = () => {
+        immersiveActive = false
+        entry.removeAttribute('aria-disabled')
+        if (contactId) {
+          const link = one<HTMLAnchorElement>('footer .contact.' + contactId)
+          link.scrollIntoView({block:'center',behavior:'instant'})
+          link.focus({preventScroll:true})
+        } else {
+          window.scrollTo({top:returnScroll,behavior:'instant'})
+          requestAnimationFrame(() => {
+            layout()
+            if (!header.inert) entry.focus({preventScroll:true})
+            else {
+              const fallback = chapters.find(([id]) => id === chapter)![1]
+              fallback.tabIndex = -1
+              fallback.focus({preventScroll:true})
+            }
+          })
+        }
+        updateMotion()
+      }
+      session.addEventListener('end',close,{once:true})
+      const activeSession = session
+      await immersive.presentImmersive(activeSession,{
+        content,
+        state:{chapter, principle:state.principle, experience:state.experience},
+        factories:{sculpture:sculptures.createSpatialSculpture,visor:visors.createVisor},
+        onContact:id => {
+          contactId = id
+          void activeSession.end().catch(() => { contactId = undefined })
+        },
+      })
+    } catch {
+      await session?.end().catch(() => {})
+      immersiveActive = false
+      updateMotion()
+      entry.removeAttribute('aria-disabled')
+      status.textContent = 'Couldn’t start immersive view. Check your headset connection and try again.'
+    }
+  })
+}
+
+void enableImmersiveEntry().catch(() => {})
 layout()
 railState()
 updateMotion()

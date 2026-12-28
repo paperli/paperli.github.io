@@ -37,6 +37,10 @@ The headset is built from layered Three.js geometry with a neutral shell and a n
 
 Gallery AR, Woca, and Fascroll use 11-second silent motion edits of the original case study screens. The archived case studies link to the original demos. The controllers and phone screens are portfolio presentations, with no remote game service or microphone access.
 
-## Later Quest work
+## Immersive view
 
-The content manifest uses stable principle, experience and project IDs with media paths relative to `assets/portfolio/`. Keep headset camera transforms and spatial layout in a separate renderer. A future immersive view can consume this manifest, send ray selections to the same actions as the page controls, and restore the active selection on exit. A headset view will need spatial controls and a session lifecycle. This version runs in a conventional browser and does not request immersive sessions.
+On a WebXR browser such as Meta Quest Browser, open the site from a secure HTTPS origin. **Enter Immersive View** appears next to the header contact links once the browser reports immersive VR support. The ordinary page works in other browsers. The browser requires a direct click to start the session.
+
+The immersive gallery uses five stationary 3D sets. Point either controller at the chapter bar and select a chapter. You can change the sculpture, switch between the Driving and Dental views, or play a silent app reel inside a phone. The VR projects are presented as case study imagery. Exit VR returns to the page with the previous scroll position and focus. Selecting a contact in the immersive About scene exits and focuses the corresponding webpage link.
+
+`src/immersive.ts` handles the Three.js session, reference space, controller rays and cleanup. `src/immersive-scenes.ts` builds the spatial exhibits from `content.json` and the existing media. The tests used the Immersive Web Emulation Runtime with a Quest 3 profile. Physical headset performance and comfort still need verification.

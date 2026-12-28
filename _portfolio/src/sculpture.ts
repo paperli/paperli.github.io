@@ -1,6 +1,6 @@
 import {
   Color, DynamicDrawUsage, ExtrudeGeometry, InstancedMesh, Matrix4, Object3D,
-  OrthographicCamera, Quaternion, Scene, ShaderMaterial, Shape, Vector3, WebGLRenderer,
+  MeshStandardMaterial, OrthographicCamera, Quaternion, Scene, ShaderMaterial, Shape, Vector3, WebGLRenderer,
 } from 'three'
 
 // One bevelled screen, repeated along a moving 3D spine. The fragment shader
@@ -123,6 +123,29 @@ function pose(form: Form, t: number, phase: number, obj: Object3D) {
   matrix.makeBasis(side,up,tangent)
   obj.quaternion.setFromRotationMatrix(matrix).multiply(turn.setFromAxisAngle(axis,spin))
   obj.scale.set(scale,scale,form === 'prototype' ? .36 : 1)
+}
+
+export function createSpatialSculpture() {
+  const fins = new InstancedMesh(screen(), new MeshStandardMaterial({roughness: .31, metalness: .22}), 64)
+  const fin = new Object3D()
+  const color = new Color()
+  fins.scale.setScalar(.25)
+  fins.frustumCulled = false
+  fins.instanceMatrix.setUsage(DynamicDrawUsage)
+  for (let i = 0; i < fins.count; i++) {
+    color.setHSL(.032 + .037 * i / fins.count, .94, .48)
+    fins.setColorAt(i, color)
+  }
+  function update(form: Form, phase: number) {
+    fins.rotation.set(.12 * sin(phase), .17 * cos(phase), .36)
+    for (let i = 0; i < fins.count; i++) {
+      pose(form, i / fins.count, phase, fin)
+      fin.updateMatrix()
+      fins.setMatrixAt(i, fin.matrix)
+    }
+    fins.instanceMatrix.needsUpdate = true
+  }
+  return {fins, update}
 }
 
 export function sculpture(canvas: HTMLCanvasElement, start: Form) {
