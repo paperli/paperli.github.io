@@ -20,7 +20,7 @@ A spatial AR lens built for Snap Spectacles 2024 that transforms real-world wall
 
 A spatial AR lens built for Snap Spectacles 2024 that transforms real-world walls into an art gallery. Users wearing the glasses can scan their surroundings and pinch to place classic paintings in ornate golden frames—bringing museum-quality art into everyday life. Built in just 2 days using Snap Lens Studio, this prototype expands on my earlier Gallery AR iOS app with a hands-free, immersive upgrade.
 
-<div style="padding:0;position:relative;"><iframe width="560" height="315" src="https://www.youtube.com/embed/GzOOU6K3dog?si=Tutth2EH-g3l9rCe" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
+<div class="video-embed"><iframe width="560" height="315" src="https://www.youtube.com/embed/GzOOU6K3dog?si=Tutth2EH-g3l9rCe" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
 
 This project reimagines traditional art appreciation through the lens of spatial computing. By leveraging Snap Spectacles’ room-scanning and hand gesture capabilities, users can instantly curate a personal gallery of masterworks within their environment—no touchscreen required.
 

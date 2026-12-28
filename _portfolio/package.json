@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "scripts": {
     "test": "node test.mjs",
+    "test:pages": "node test-pages.mjs",
     "build": "tsc && node build.mjs",
     "preview": "node preview.mjs",
     "posters": "node posters.mjs"

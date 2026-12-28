@@ -38,7 +38,7 @@ The following part removes dulpicated tags and invalid tags like blank tag.
         <ul>
           {%- if page.tag-name != nil -%}
             <li>
-              <a href="/" class="btn btn-light pill btn-tag active">{{ page.tag-name }} <i class="fas fa-times-circle icon-cross text-muted"></i></a>
+              <a href="{% link classic/index.md %}" class="btn btn-light pill btn-tag active">{{ page.tag-name }} <i class="fas fa-times-circle icon-cross text-muted"></i></a>
             </li>
             <li class="divider-cell">
               <span class="fa-vertical-line"></span>
@@ -47,7 +47,7 @@ The following part removes dulpicated tags and invalid tags like blank tag.
           {%- for tag in tags -%}
             {% if page.tag-name == nil or tag != page.tag-name %}
               <li>
-                <a href="/tags/{{ tag | slugify }}" class="btn btn-light pill btn-tag">{{ tag }}</a>
+                <a href="/tags/{{ tag | slugify }}/" class="btn btn-light pill btn-tag">{{ tag }}</a>
               </li>
             {% endif %}
           {%- endfor -%}

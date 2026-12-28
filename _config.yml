@@ -32,9 +32,6 @@ plugins:
 
 excerpt_separator: <!--more-->
 
-# Google Analytics
-google_analytics: G-37L1535ZD0
-
 # Exclude from processing.
 # The following items will not be processed, by default. Create a custom list
 # to override the default setting.

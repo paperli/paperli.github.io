@@ -29,7 +29,7 @@ const social = footer => contacts.map(({id,href,handle,label})=>{
       ${icon(id==='cv'?'cv':'out')}
     </a>`
 }).join('\n')
-const projectLink = (project,text) => `<a class="case" href="https://paperworkstud.io${project.href}" target="_blank" rel="noopener">${text} ${icon('out')}</a>`
+const projectLink = (project,text) => `<a class="case" href="${project.href}" target="_blank" rel="noopener">${text} ${icon('out')}</a>`
 const arrow = (id,side,description) => `<button class="arrow" id="${id}" aria-label="${description}">${icon(side)}</button>`
 const player = (side) => `<div class="player ${side}">
   <img width="560" height="1214" src="${prefix}${gaming.modelImage}" alt="">
@@ -46,11 +46,13 @@ const page = `<!DOCTYPE html>
   <meta name="description" content="Paper Lee designs games that connect TVs and phones, mobile apps, and immersive AR and VR experiences.">
   <meta property="og:title" content="${name} — ${role}">
   <meta property="og:image" content="https://paperworkstud.io${prefix}flow.webp">
+  <link rel="canonical" href="https://paperworkstud.io/">
   <link rel="icon" href="${prefix}mark.svg" type="image/svg+xml">
   <link rel="preload" as="font" crossorigin href="${prefix}inter.woff2" type="font/woff2">
   <link rel="preload" as="font" crossorigin href="${prefix}pixelify-sans.woff2" type="font/woff2">
   <link rel="preload" as="font" crossorigin href="${prefix}serif.woff2" type="font/woff2">
   <link rel="stylesheet" href="${prefix}site.css">
+  <script defer src="${prefix}analytics.js"></script>
   <script type="module" src="${prefix}app.js"></script>
 </head>
 <body id="top">

@@ -1,6 +1,6 @@
 # Paper Lee’s portfolio
 
-The home page is a static entry point in the existing Jekyll site. It lives at the root of the custom domain. The case studies, privacy pages, archives, and public CV remain in place.
+The generated `index.html` is the default portfolio at `/`. Open `/classic/` directly for the original Jekyll homepage. Neither version has a switcher. Both use the existing case studies, privacy pages, archives and public CV. Classic tag filters clear to `/classic/`. Branding on shared case studies links to `/`.
 
 ## Run locally
 
@@ -11,6 +11,23 @@ npm run preview
 ```
 
 Open [the local portfolio](http://127.0.0.1:4173/). The preview serves the checked-in home page, its assets, and the CV. The project links open the existing public case studies. The rest of the Jekyll site uses its usual build.
+
+## Check the complete GitHub Pages site
+
+After building the portfolio, run the following from the repository root with Ruby and Bundler installed. The Pages test uses the files in `_site` and intercepts all browser requests.
+
+```sh
+bundle install
+bundle exec jekyll build --safe
+npm --prefix _portfolio run test:pages
+bundle exec jekyll serve --safe
+```
+
+Open [the new portfolio](http://127.0.0.1:4000/) and [the classic portfolio](http://127.0.0.1:4000/classic/). Keep the checked-in generated assets and `index.html` with the source. GitHub Pages builds Jekyll from `master`. No Pages setting, domain change or extra workflow is needed. A merge to the publishing branch deploys the site.
+
+The old homepage lives in `classic/index.md` and uses `_layouts/home.html`. Keep new tag pages in `_tags` because the custom generator does not run in safe mode. The AR Quick Look file referenced by the classic homepage is stored as a regular binary so Pages serves the model.
+
+Both page types load `assets/portfolio/analytics.js`. It uses the original GA4 property on `https://paperworkstud.io` only. Previews and browsers with Do Not Track or Global Privacy Control enabled skip the Google tag. A document load uses GA4's default pageview. Scrolling, tabs and WebXR room changes do not send additional pageviews.
 
 ## Edit and check
 
