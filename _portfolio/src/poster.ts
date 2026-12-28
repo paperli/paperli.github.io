@@ -14,14 +14,16 @@ const editions = {
 
 export type Exhibit = keyof typeof editions
 
-export function print(exhibit: Exhibit) {
+export function print(exhibit: Exhibit, miniature = false) {
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 1024
+  canvas.width = canvas.height = miniature ? 512 : 1024
   const c = canvas.getContext('2d')!
+  if (miniature) c.scale(.5,.5)
   const [title, paper, ink, accent] = editions[exhibit]
   c.fillStyle = paper
   c.fillRect(0, 0, 1024, 1024)
-  c.translate(512, 433)
+  c.translate(512, miniature ? 520 : 433)
+  if (miniature) c.scale(1.08,1.08)
   c.strokeStyle = ink
   c.fillStyle = ink
   c.lineWidth = 12
@@ -42,18 +44,29 @@ export function print(exhibit: Exhibit) {
   }
   c.save()
   if (exhibit === 'Gallery') {
-    panel(-327,-335,654,664,20,ink)
+    // Repeated roof planes echo the other editions. The crossbar and
+    // illuminated doorway form the negative space of a capital A.
+    for (let i=6;i>=0;i--) {
+      const x = i*17-53
+      const y = -i*10+24
+      c.beginPath()
+      c.moveTo(x,y-345)
+      c.lineTo(x+353,y+305)
+      c.lineTo(x-353,y+305)
+      c.closePath()
+      c.fillStyle = i ? paper : ink
+      c.fill()
+      c.stroke()
+    }
     c.fillStyle = paper
     c.beginPath()
-    c.arc(0,-38,207,Math.PI,2*Math.PI)
-    c.lineTo(207,329)
-    c.lineTo(-207,329)
+    c.moveTo(-53,-116)
+    c.lineTo(43,62)
+    c.lineTo(-149,62)
+    c.closePath()
     c.fill()
     c.fillStyle = accent
-    c.textAlign = 'center'
-    c.font = '600 316px "Pixelify Sans",monospace'
-    c.fillText('P',0,118)
-    c.textAlign = 'start'
+    c.fillRect(-138,149,170,185)
   } else if (exhibit === 'Principles') {
     // Folding pages, echoing the fin sculpture.
     c.rotate(-.66)
@@ -113,19 +126,21 @@ export function print(exhibit: Exhibit) {
   }
   c.restore()
   c.resetTransform()
-  c.fillStyle = ink
-  c.fillRect(57,819,910,6)
-  c.font = '650 117px "Inter Tight", Arial, sans-serif'
-  c.fillText(title,52,955,753)
-  c.lineCap = 'square'
-  c.lineWidth = 15
-  c.beginPath()
-  c.moveTo(871,951)
-  c.lineTo(952,870)
-  c.lineTo(877,870)
-  c.moveTo(952,870)
-  c.lineTo(952,945)
-  c.stroke()
+  if (!miniature) {
+    c.fillStyle = ink
+    c.fillRect(57,819,910,6)
+    c.font = '650 117px "Inter Tight", Arial, sans-serif'
+    c.fillText(title,52,955,753)
+    c.lineCap = 'square'
+    c.lineWidth = 15
+    c.beginPath()
+    c.moveTo(871,951)
+    c.lineTo(952,870)
+    c.lineTo(877,870)
+    c.moveTo(952,870)
+    c.lineTo(952,945)
+    c.stroke()
+  }
   const map = new CanvasTexture(canvas)
   map.colorSpace = SRGBColorSpace
   map.anisotropy = 4
@@ -146,6 +161,7 @@ const fragmentShader = `
   uniform float focus;
   uniform float phase;
   uniform vec2 aim;
+  uniform float footer;
   void main() {
     vec3 paper = texture2D(art, coords).rgb;
     vec3 result = paper * .81;
@@ -158,7 +174,7 @@ const fragmentShader = `
       float wave = sin(coords.x*11. + sin(coords.y*7. - phase) * 2. + r*13. - phase*3.);
       float current = pow(max(wave,0.),5.);
       float ink = 1. - smoothstep(.045,.22,mask);
-      float illustration = smoothstep(.18,.21,coords.y);
+      float illustration = smoothstep(footer-.03,footer,coords.y);
       vec3 lit = paper*(1. + .5*beam);
       lit += illustration * (.04*beam + neon * (ink*(.15 + .76*current) + min(edge*4.,1.)*(.6+current)));
       vec2 border = min(coords, 1.-coords);
@@ -169,11 +185,12 @@ const fragmentShader = `
     #include <colorspace_fragment>
   }`
 
-export function createPrint(group: Group, exhibit: Exhibit, x: number, reduced: boolean, art: CanvasTexture) {
+export function createPrint(group: Group, exhibit: Exhibit, x: number, reduced: boolean, art: CanvasTexture,
+  miniature = false) {
   const neon = new Color(editions[exhibit][4])
   const uniforms = {
     art: {value: art}, neon: {value: neon}, focus: {value: 0}, phase: {value: 0},
-    aim: {value: new Vector2(.5,.5)},
+    aim: {value: new Vector2(.5,.5)}, footer:{value:miniature ? 0 : .21},
   }
   const face = new Mesh(new PlaneGeometry(1.4,1.4), new ShaderMaterial({
     uniforms, vertexShader, fragmentShader, toneMapped: false,
@@ -191,7 +208,7 @@ export function createPrint(group: Group, exhibit: Exhibit, x: number, reduced: 
         #include <colorspace_fragment>
       }`,
   }))
-  glow.position.set(x,1.61,.011)
+  glow.position.set(x,1.61,miniature ? .11 : .011)
   group.add(face, glow)
   return {
     surface: face,

@@ -33,6 +33,32 @@ export const sides: Side[] = ['front','right','rear','left']
 export const bounds = {minX:-3.85,maxX:21.85,minZ:-3.85,maxZ:12.25}
 export const wallInset = .07
 
+// Leave enough room for the first view to include the flanking exhibits.
+const arrivalZ:Record<Chapter,number> = {
+  Gallery:0, Principles:2.65, Gaming:0, VR:.85, Apps:1.15,
+}
+export function arrival(room:Room) {
+  return {x:room.x,z:room.z+Math.cos(room.yaw)*arrivalZ[room.id]}
+}
+
+// The same room-local poses place the exhibits and their collision bounds.
+function stand(x:number,z:number,width:number,depth:number,focusZ=0) {
+  return {x,z,width,depth,yaw:Math.atan2(-x,focusZ-z)}
+}
+export const phoneRadius = 3.48
+export const installations = {
+  Principles: [
+    stand(-.16,-2.65,1.74,1.40),
+    stand(-2.63,-.47,1.74,1.40,1.10),
+    stand(2.72,-.81,1.74,1.40,1.10),
+  ],
+  VR: [-2.02,2.02].map(x=>stand(x,-2.54,2.3,.94,arrivalZ.VR)),
+  Apps: [-54,0,54].map(degrees=>{
+    const angle = degrees*Math.PI/180
+    return stand(phoneRadius*Math.sin(angle),-phoneRadius*Math.cos(angle),1.42,.88)
+  }),
+}
+
 export function segments(room: Room, side: Side) {
   const half = (side === 'front' || side === 'rear' ? room.width : depth)/2
   const door = room.doors[side]
@@ -108,13 +134,16 @@ for (const room of Object.values(rooms)) {
       else barrier(dir*room.width/2,dir*center,2*wallInset,hi-lo)
     }
   }
-  if (room.id==='Principles') {
-    for (const x of [-2.42,0,2.42]) barrier(x,-2.8,1.53,1.18)
-  } else if (room.id==='Gaming') {
+  if (room.id==='Gaming') {
     barrier(0,-2.58,5.6,2.9)
     for (const x of [-1.76,1.76]) barrier(x,-.54,1.76,1.63)
-  } else if (room.id==='VR') barrier(0,-3.49,3.8,.91)
-  else if (room.id==='Apps') barrier(0,-3.2,3.08,.97)
+  } else if (room.id!=='Gallery') {
+    for (const {x,z,width,depth,yaw} of installations[room.id]) {
+      const c = Math.abs(Math.cos(yaw))
+      const s = Math.abs(Math.sin(yaw))
+      barrier(x,z,width*c+depth*s,width*s+depth*c)
+    }
+  }
 }
 
 // Sweep the whole segment against each padded rectangle. This keeps a pull

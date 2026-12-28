@@ -64,6 +64,46 @@ function studio() {
   for (let i = 0; i < positions.count; i++) {
     uv.setXY(i, .5, .5 + positions.getY(i) / height)
   }
+  return {
+    frame, reflection, bezel: shell(.976, height - .024, .16, .015, .005),
+    glass: displayGeometry(), button: shell(.044, .17, .021, .018, .005),
+    speaker: new ShapeGeometry(rounded(.185, .011, .005)),
+  }
+}
+
+// One set of geometry per renderer. The same bezel, controls and glass are
+// used by the scrolling rail and by the full-scale gallery installations.
+export function phoneFactory() {
+  const model = studio()
+  const bezel = new MeshStandardMaterial({color: 0x0d0d11, roughness: .36})
+  const grille = new MeshBasicMaterial({color: 0x07070a})
+  return (display:MeshBasicMaterial,i:number)=>{
+    const metal = new MeshStandardMaterial({
+      map: model.reflection, color: [0xffdeab, 0xc9d5df, 0xffc6b7][i],
+      metalness: .42, roughness: .29,
+    })
+    const body = new Group()
+    // Rotate around the glass so the native play target stays centered.
+    const frame = new Mesh(model.frame, metal)
+    frame.position.z = -.077
+    const surround = new Mesh(model.bezel, bezel)
+    surround.position.z = -.008
+    const speaker = new Mesh(model.speaker, grille)
+    speaker.position.y = (height + screenHeight) / 4 - .008
+    const screen = new Mesh(model.glass, display)
+    body.add(frame, surround, speaker, screen)
+    for (const [side, y, length] of [[1, .24, 1.45], [-1, .49, .88], [-1, .30, .88]]) {
+      const button = new Mesh(model.button, metal)
+      button.rotation.y = side * Math.PI / 2
+      button.position.set(side * .504, y, -.077)
+      button.scale.y = length
+      body.add(button)
+    }
+    return {body,screen,frame}
+  }
+}
+
+function studioShadow() {
   const shadow = document.createElement('canvas')
   shadow.width = 320
   shadow.height = 512
@@ -84,9 +124,6 @@ function studio() {
   const map = new CanvasTexture(shadow)
   map.colorSpace = SRGBColorSpace
   return {
-    frame, reflection, bezel: shell(.976, height - .024, .16, .015, .005),
-    glass: displayGeometry(), button: shell(.044, .17, .021, .018, .005),
-    speaker: new ShapeGeometry(rounded(.185, .011, .005)),
     shade: new PlaneGeometry(shadow.width / 184, shadow.height / 184),
     shadeMaterial: new MeshBasicMaterial({map, transparent: true, depthWrite: false}),
   }
@@ -104,9 +141,8 @@ export async function phones(canvas: HTMLCanvasElement, devices: HTMLElement[], 
   const rim = new DirectionalLight(0xe3efff, 3.5)
   rim.position.set(5, 3, -1)
   scene.add(new HemisphereLight(0xfffbf8, 0xbba795, 2.4), key, rim)
-  const model = studio()
-  const bezel = new MeshStandardMaterial({color: 0x0d0d11, roughness: .36})
-  const grille = new MeshBasicMaterial({color: 0x07070a})
+  const createPhone = phoneFactory()
+  const model = studioShadow()
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let remaining = devices.map(() => 0)
   let pending = 0
@@ -122,28 +158,9 @@ export async function phones(canvas: HTMLCanvasElement, devices: HTMLElement[], 
     poster.minFilter = LinearFilter
     poster.generateMipmaps = false
     const display = new MeshBasicMaterial({map: poster, toneMapped: false})
-    const metal = new MeshStandardMaterial({
-      map: model.reflection, color: [0xffdeab, 0xc9d5df, 0xffc6b7][i],
-      metalness: .42, roughness: .29,
-    })
-    const body = new Group()
+    const {body} = createPhone(display,i)
     const shadow = new Mesh(model.shade, model.shadeMaterial)
     scene.add(body, shadow)
-    // Rotate around the glass so the native play target stays centered.
-    const frame = new Mesh(model.frame, metal)
-    frame.position.z = -.077
-    const surround = new Mesh(model.bezel, bezel)
-    surround.position.z = -.008
-    const speaker = new Mesh(model.speaker, grille)
-    speaker.position.y = (height + screenHeight) / 4 - .008
-    body.add(frame, surround, speaker, new Mesh(model.glass, display))
-    for (const [side, y, length] of [[1, .24, 1.45], [-1, .49, .88], [-1, .30, .88]]) {
-      const button = new Mesh(model.button, metal)
-      button.rotation.y = side * Math.PI / 2
-      button.position.set(side * .504, y, -.077)
-      button.scale.y = length
-      body.add(button)
-    }
     let hover = false
     device.addEventListener('pointerenter', event => { hover = event.pointerType === 'mouse'; schedule() })
     device.addEventListener('pointerleave', () => { hover = false; schedule() })

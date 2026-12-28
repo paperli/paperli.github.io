@@ -1,10 +1,11 @@
 import {
   BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  PlaneGeometry, SRGBColorSpace,
+  NoColorSpace, PlaneGeometry, SRGBColorSpace,
 } from 'three'
 import type portfolio from '../content.json'
+import {createGold} from './gold'
 import {createPrint, print} from './poster'
-import {depth, openingWidth, roomAt, rooms, segments, sides, tour, wallInset, type Chapter, type Room, type Side} from './floor-plan'
+import {depth, openingWidth, rooms, segments, sides, tour, wallInset, type Chapter, type Room, type Side} from './floor-plan'
 import {installArtistWalls} from './artist-walls'
 import type {Target} from './immersive-scenes'
 
@@ -40,45 +41,17 @@ export function canvasMap(w: number, h: number, draw: (ctx: CanvasRenderingConte
 
 // Lettering is printed directly on the wall, plinth or sign face.
 export function inscription(parent: Group, position: Point, width: number, height: number, text: string,
-  size: number, color = 0xffefd2, font = 'Inter Tight') {
+  size: number, color = 0xffefd2, font = 'Inter Tight', weight = 600) {
   const map = canvasMap(Math.ceil(width*900),Math.ceil(height*900), c => {
     c.fillStyle = '#fff'
     c.textAlign = 'center'
     c.textBaseline = 'middle'
-    c.font = '600 ' + size + 'px "' + font + '", Arial, sans-serif'
+    c.font = weight + ' ' + size + 'px "' + font + '", Arial, sans-serif'
     c.fillText(text, c.canvas.width/2, c.canvas.height/2, c.canvas.width-8)
   })
   return plane(parent,width,height,position,new MeshBasicMaterial({
     color, map, transparent:true, depthWrite:false, toneMapped:false,
   }))
-}
-
-export function link(surface: Mesh<PlaneGeometry,MeshBasicMaterial>, targets: Target[], action: () => void,
-  active?: () => boolean): Paint {
-  const base = surface.material.color.clone()
-  const onPaper = base.r < .2
-  targets.push({surface,action})
-  return hovered => {
-    if (hovered.has(surface)) surface.material.color.setHex(onPaper ? 0x006467 : 0x68fff1)
-    else if (active?.()) surface.material.color.setHex(onPaper ? 0xa9310a : 0xffbb62)
-    else surface.material.color.copy(base)
-  }
-}
-
-export const ink = 0x261b1d
-
-export function plaque(parent: Group, size: Point, at: Point) {
-  timber(parent,size,at,0xb58957)
-  const face = canvasMap(16,128,c=>{
-    const finish = c.createLinearGradient(0,0,0,128)
-    finish.addColorStop(0,'#fffced')
-    finish.addColorStop(1,'#efceab')
-    c.fillStyle = finish
-    c.fillRect(0,0,16,128)
-  })
-  const [w,h,d] = size
-  plane(parent,w-.024,h-.024,[at[0],at[1],at[2]+d/2+.002],
-    new MeshBasicMaterial({map:face}))
 }
 
 export function shadow(parent: Group, position: Point, w: number, depth: number) {
@@ -91,6 +64,19 @@ export function shadow(parent: Group, position: Point, w: number, depth: number)
     c.fillRect(0,0,128,128)
   })
   plane(parent,w,depth,position,new MeshBasicMaterial({map,transparent:true,depthWrite:false})).rotation.x = -Math.PI/2
+}
+
+// A thin face mounted just clear of the wall, without the art frames' trim.
+export function darkPlate(wall:Group,x:number,y:number,width:number,height:number) {
+  timber(wall,[width,height,.032],[x,y,.025],0x16171c)
+  const shade = canvasMap(256,256,c=>{
+    c.shadowColor = '#000'
+    c.shadowBlur = 10
+    c.fillRect(19,19,218,218)
+  })
+  plane(wall,width*1.17,height*1.17,[x,y-.025,.004],new MeshBasicMaterial({
+    map:shade,transparent:true,opacity:.53,depthWrite:false,
+  }))
 }
 
 export function frame(parent: Group, x: number, y: number, width: number, height: number) {
@@ -145,9 +131,14 @@ export function galleryMaterials() {
       }
     }
   })
-  const art = new Map(tour.map(id => [id,print(id)]))
+  const art = new Map(tour.filter(id=>id!=='Gallery').map(id=>[id,print(id)]))
+  const miniatures = new Map(tour.map(id=>[id,print(id,true)]))
   const plans = new Map<number,CanvasTexture>()
-  return {wall,floor,art,plans,release:()=>art.forEach(texture=>texture.dispose())}
+  const gold = createGold()
+  function release() {
+    for (const textures of [art,miniatures,plans]) textures.forEach(texture=>texture.dispose())
+  }
+  return {wall,floor,art,miniatures,plans,gold,release}
 }
 type Materials = ReturnType<typeof galleryMaterials>
 
@@ -175,20 +166,18 @@ function architecture(group: Group, room: Room, materials: Materials, blockers: 
       const x = (hi+lo)/2
       addWall(hi-lo,height,x,height/2)
       timber(wall,[hi-lo,.14,.025],[x,.07,.013],0x211925)
-      timber(wall,[hi-lo,.015,.03],[x,.15,.017],0xc3945f)
+      materials.gold.trim(wall,hi-lo,x,.15)
     }
     const door = room.doors[side]
     if (door!==undefined) {
       addWall(openingWidth,.9,door,height-.45)
       const next = side==='right' || (side==='rear' && (room.id==='Gaming' || room.id==='Apps'))
       const neighbor = rooms[tour[(tour.indexOf(room.id)+(next?1:4))%tour.length]]
-      const title = inscription(wall,[door,3.28,.012],1.92,.32,neighbor.title,158)
-      title.material.color.set(neighbor.color)
+      inscription(wall,[door,3.28,.012],1.92,.32,neighbor.title.toUpperCase(),158,0xffce72,'Inter Tight',760)
       const inlay = timber(wall,[openingWidth-.04,.006,.13],[door,.001,.067],0x272533)
       inlay.material.emissive.set(neighbor.color).multiplyScalar(.68)
     }
-    const strip = timber(wall,[width,.022,.03],[0,3.64,.03],0xffbb77)
-    strip.material.emissive.setHex(0xffaa61)
+    materials.gold.trim(wall,width,0,3.64)
   }
   const floor = timber(group,[room.width,.1,depth],[0,-.05,0],0xf6e5dc)
   floor.material.map = materials.floor
@@ -210,113 +199,138 @@ function architecture(group: Group, room: Room, materials: Materials, blockers: 
   return walls
 }
 
-// A wall-facing plan. Dimensions on the paper are in metres, just like the
-// wall meshes, so the marker, leader lines and interactive prints stay aligned.
-const mapWidth = 1.9
-const mapHeight = 1.4
-const mapScale = .039
-const mapY = 1.56
-const mapPrint = .284
+// Measurements are in wall-local metres. The diagram can shrink independently
+// of the posters, their captions and the combined selection targets.
+const mapWidth = .95
+const mapHeight = 1.22
+const mapScale = .0142
+const mapPrint = .24
+const column = .31
+const row = .392
 type PlanPoint = {x:number,z:number}
 
-function floorGuide(wall:Group,room:Room,materials:Materials,targets:Target[],
+function floorGuide(right:Group,room:Room,materials:Materials,targets:Target[],
   controls:Paint[],navigate:Navigate,reduced:boolean) {
+  // Keep the guide alongside the next opening. In TV × Mobile and Mobile
+  // apps that opening is just around the corner on the rear wall.
+  const edge = room.doors.right === undefined
+    ? depth/2-wallInset
+    : room.doors.right-openingWidth/2
+  const guide = new Group()
+  // A small depth offset keeps the print clear of the wall in both eyes.
+  guide.position.set(edge-.28-mapWidth/2,1.56,.003)
+  right.add(guide)
+
+  // Facing the right wall, local +Z is right on the plan and +X is up.
   const sign = room.yaw===0 ? 1 : -1
-  const projectX = (x:number) => sign*(9-x)*mapScale
-  const projectY = (z:number) => sign*(z-depth/2)*mapScale
+  const projectX = (z:number) => sign*(z-depth/2)*mapScale
+  const projectY = (x:number) => sign*(x-9)*mapScale
   const stops = tour.map(id=>{
     const destination = rooms[id]
-    const x = projectX(destination.x)
-    const y = projectY(destination.z)
-    const px = Math.abs(x)<.1 ? 0 : Math.sign(x)*.744
-    const py = Math.sign(y)*.495
+    const x = projectX(destination.z)
+    const y = projectY(destination.x)
+    const px = Math.sign(x)*column
+    const py = (Math.abs(y)<.03 ? 0 : Math.sign(y)*row)+.029
     return {id,destination,x,y,px,py}
   })
-  const ink = '#29262d'
-  const red = '#de3627'
-  // There are only two orientations for the five wall plans.
-  const map = materials.plans.get(sign) ?? canvasMap(mapWidth*1000,mapHeight*1000,c=>{
-    c.fillStyle = '#fff7e7'
-    c.fillRect(0,0,c.canvas.width,c.canvas.height)
+
+  // Bake only two masks for the five rooms. The shader reads the gold
+  // strokes from red, the key from green and the locator symbol from blue.
+  const density = 1600
+  const mask = materials.plans.get(sign) ?? canvasMap(mapWidth*density,mapHeight*density,c=>{
     c.translate(c.canvas.width/2,c.canvas.height/2)
-    c.scale(1000,1000)
+    c.scale(density,density)
     c.lineJoin = 'round'
-    c.textAlign = 'center'
-    c.textBaseline = 'middle'
+    c.lineCap = 'square'
     function disc(x:number,y:number,r:number,color:string) {
       c.beginPath()
       c.arc(x,y,r,0,Math.PI*2)
       c.fillStyle = color
       c.fill()
     }
-    // The color fields are kept clear of labels where the live pin travels.
-    for (const {destination:r,x,y} of stops) {
-      c.fillStyle = r.color + '8c'
-      c.fillRect(x-r.width*mapScale/2,-y-depth*mapScale/2,r.width*mapScale,depth*mapScale)
-    }
+    // Bake a soft fringe around the metal for a single texture read in XR.
+    c.strokeStyle = '#f00'
+    c.shadowBlur = 16
+    c.shadowColor = '#000c'
+    c.lineWidth = .005
+    c.beginPath()
     for (const {destination:r,x,y} of stops) {
       c.save()
       c.translate(x,-y)
-      c.rotate(room.yaw+Math.PI-r.yaw)
-      c.strokeStyle = ink
-      c.lineWidth = .009
-      c.lineCap = 'square'
+      c.rotate(room.yaw+right.rotation.y-r.yaw)
       for (const side of sides) {
+        const offset = side==='front' || side==='rear' ? depth/2 : r.width/2
         for (const [lo,hi] of segments(r,side)) {
-          const offset = side==='front' || side==='rear' ? depth/2 : r.width/2
-          c.beginPath()
           c.moveTo(lo*mapScale,-offset*mapScale)
           c.lineTo(hi*mapScale,-offset*mapScale)
-          c.stroke()
         }
         c.rotate(Math.PI/2)
       }
       c.restore()
     }
+    c.stroke()
+    c.lineWidth = .003
     for (const {x,y,px,py} of stops) {
-      const anchor = -Math.sign(y)*.272
-      const elbow = px ? px-Math.sign(px)*.174 : x
+      const anchor = Math.sign(x)*.079
       c.beginPath()
-      c.moveTo(px,-py)
-      c.lineTo(elbow,-py)
-      if (px) c.lineTo(elbow-Math.sign(px)*.16,anchor)
-      c.lineTo(x,anchor)
-      c.strokeStyle = ink
-      c.lineWidth = .005
+      if (Math.abs(py)>row/2) {
+        // Route the 45° bend clear of the middle print and its caption.
+        const bend = Math.sign(py)*.214
+        const elbow = Math.sign(px)*.137
+        c.moveTo(px,-py+(py>0 ? .182 : -.12))
+        c.lineTo(px,-bend)
+        c.lineTo(elbow+Math.sign(px)*Math.abs(bend-y),-bend)
+        c.lineTo(elbow,-y)
+      } else {
+        c.moveTo(px,-y)
+      }
+      c.lineTo(anchor,-y)
       c.stroke()
-      disc(x,anchor,.016,ink)
-      c.fillStyle = ink
-      c.fillRect(px-mapPrint/2-.004,-py-mapPrint/2-.004,mapPrint+.008,mapPrint+.008)
+      disc(anchor,-y,.007,'#f00')
     }
-    const legendY = -sign*.495+.048
-    disc(-.144,legendY,.024,red)
-    disc(-.144,legendY,.008,'#fff')
-    c.fillStyle = ink
-    c.font = '600 47px "Inter Tight", Arial'
-    c.translate(.047,legendY)
+    c.shadowBlur = 0
+    const legendX = sign*column
+    disc(legendX-.098,0,.017,'#00f')
+    disc(legendX-.098,0,.006,'#0f0')
+    c.fillStyle = '#0f0'
+    c.font = '600 34px "Inter Tight", Arial'
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.translate(legendX+.028,0)
     c.scale(.001,.001)
-    c.fillText('You are here',0,0,360)
+    c.fillText('You are here',0,0,188)
   })
-  materials.plans.set(sign,map)
-  frame(wall,0,mapY,mapWidth,mapHeight)
-  plane(wall,mapWidth,mapHeight,[0,mapY,.12],new MeshBasicMaterial({map}))
-  const labels = stops.map(({id,destination:r,x,y,px,py})=>{
+  mask.colorSpace = NoColorSpace
+  // Preserve the coverage of fine lines when the texture is minified.
+  mask.premultiplyAlpha = true
+  materials.plans.set(sign,mask)
+  const face = new Mesh(new PlaneGeometry(mapWidth,mapHeight),materials.gold.plan(mask))
+  // Paint beneath the transparent position marker from every viewing angle.
+  face.renderOrder = -1
+  guide.add(face)
+  for (const {id,destination,px,py} of stops) {
     const mount = new Group()
     const scale = mapPrint/1.4
-    mount.position.set(px,mapY+py-1.61*scale,.125-.12*scale)
+    mount.position.set(px,py-1.61*scale,.004-.12*scale)
     mount.scale.setScalar(scale)
-    wall.add(mount)
-    const poster = createPrint(mount,id,0,reduced,materials.art.get(id)!)
-    targets.push({surface:poster.surface,aim:poster.aim,action:()=>navigate(id)})
-    controls.push(poster.paint)
-    const name = inscription(wall,[x,mapY+Math.sign(y)*.14,.126],
-      r.width*mapScale-.028,.086,r.title,52,0x29262d)
-    return {id,name,home:name.position.clone()}
-  })
+    guide.add(mount)
+    const poster = createPrint(mount,id,0,reduced,materials.miniatures.get(id)!,true)
+    const title = inscription(guide,[px,py-.151,.004],.296,.059,destination.title,38,0xfff2d7)
+    const action = ()=>navigate(id)
+    targets.push({surface:poster.surface,aim:poster.aim,action},{surface:title,action})
+    controls.push((hover,time,dt)=>{
+      if (hover.has(title)) {
+        hover.add(poster.surface)
+        poster.aim.set(.5,0)
+      }
+      title.material.color.setHex(hover.has(poster.surface) ? 0xffcf79 : 0xfff2d7)
+      poster.paint(hover,time,dt)
+    })
+  }
 
   // Only this small overlay moves. No canvas repaint or texture upload per frame.
   const marker = canvasMap(160,160,c=>{
-    c.fillStyle = red
+    c.fillStyle = '#ff5941'
     c.strokeStyle = '#fff'
     c.lineWidth = 10
     c.lineJoin = 'round'
@@ -333,23 +347,12 @@ function floorGuide(wall:Group,room:Room,materials:Materials,targets:Target[],
     c.arc(80,80,14,0,2*Math.PI)
     c.fill()
   })
-  const pin = plane(wall,.108,.108,[0,mapY,.128],new MeshBasicMaterial({
+  const pin = plane(guide,.054,.054,[0,0,.008],new MeshBasicMaterial({
     map:marker,transparent:true,depthWrite:false,
   }))
-  let current:Chapter|undefined
   return (head:PlanPoint,forward:PlanPoint)=>{
-    const here = roomAt(head).id
-    if (current!==here) {
-      current = here
-      for (const {id,name,home} of labels) {
-        // Leave the occupied room clear for the moving pin.
-        name.position.copy(home)
-        if (id===here) name.position.set(0,mapY+sign*.495+.034,.126)
-        name.scale.setScalar(id===here ? 1.34 : 1)
-      }
-    }
-    pin.position.set(projectX(head.x),mapY+projectY(head.z),.128)
-    if (Math.hypot(forward.x,forward.z)>.01) pin.rotation.z = Math.atan2(sign*forward.x,sign*forward.z)
+    pin.position.set(projectX(head.z),projectY(head.x),.008)
+    if (Math.hypot(forward.x,forward.z)>.01) pin.rotation.z = Math.atan2(-sign*forward.z,sign*forward.x)
   }
 }
 
@@ -358,13 +361,13 @@ export function installRoom(group: Group, room: Room, materials: Materials, targ
   group.position.set(room.x,0,room.z)
   group.rotation.y = room.yaw
   const blockers: Mesh[] = []
-  const {front,right,rear,left} = architecture(group,room,materials,blockers)
+  const {front,right,left} = architecture(group,room,materials,blockers)
   const controls: Paint[] = []
-  const locate = floorGuide(rear,room,materials,targets,controls,navigate,reduced)
+  const locate = floorGuide(right,room,materials,targets,controls,navigate,reduced)
   const artist = room.id==='Gallery' ? installArtistWalls(left,right,targets,content,onContact,reduced) : undefined
   if (artist) {
     controls.push(...artist.controls)
-    tour.filter(id=>id!==room.id).forEach((id,i)=>{
+    tour.filter(id=>id!=='Gallery').forEach((id,i)=>{
       const x = (i-1.5)*1.7
       frame(front,x,1.61,1.4,1.4)
       const poster = createPrint(front,id,x,reduced,materials.art.get(id)!)

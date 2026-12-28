@@ -7,8 +7,8 @@ import {wristGuide} from './palm'
 
 // Both Tempest hand poses are baked in WebXR grip space. The handle is at
 // the grip origin, with the front of the lens 158 mm along local -Z.
-const lens = .158
-const halfAngle = Math.PI / 18
+export const lens = .158
+export const halfAngle = Math.PI / 18
 const reach = 7
 
 function lightShaft() {

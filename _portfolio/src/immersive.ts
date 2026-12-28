@@ -6,14 +6,13 @@ import {
 import {createHands} from './lamp'
 import {createLocomotion} from './locomotion'
 import {galleryMaterials, type Destination} from './gallery'
-import {bounds, roomAt, rooms, sweep, tour, visibleRooms} from './floor-plan'
-import {buildChapter, type SceneState, type Target} from './immersive-scenes'
+import {arrival, bounds, roomAt, rooms, sweep, tour, visibleRooms} from './floor-plan'
+import {buildChapter, type Target} from './immersive-scenes'
 
-type Factories = Parameters<typeof buildChapter>[4]
+type Factories = Parameters<typeof buildChapter>[3]
 type EntryOptions = {
-  state: SceneState
   factories: Factories
-  content: Parameters<typeof buildChapter>[6]
+  content: Parameters<typeof buildChapter>[5]
   onContact: (id: string) => void
 }
 
@@ -73,10 +72,10 @@ export async function presentImmersive(session: XRSession, options: EntryOptions
   }
   function navigate(destination: Destination) {
     const room = rooms[destination]
-    movement.reset(bounds,room.yaw,room)
+    movement.reset(bounds,room.yaw,arrival(room))
   }
 
-  const library = new Map(tour.map(id => [id,buildChapter(id,stage,options.state,options.onContact,
+  const library = new Map(tour.map(id => [id,buildChapter(id,stage,options.onContact,
     options.factories,reduced,options.content,navigate,materials)]))
   const targets = new Map<Mesh, Target>()
   const surfaces: Mesh[] = []
@@ -104,10 +103,12 @@ export async function presentImmersive(session: XRSession, options: EntryOptions
     const [hit] = ray.intersectObjects(surfaces,false)
     const target = hit && targets.get(hit.object as Mesh)
     hands.update(hit?.distance ?? ray.far,!!target)
-    if (!target) return
-    if (target.aim && hit.uv) target.aim.copy(hit.uv)
-    hover.add(target.surface)
-    if (select) target.action()
+    if (target) {
+      if (target.aim && hit.uv) target.aim.copy(hit.uv)
+      hover.add(target.surface)
+      if (select) target.action()
+    }
+    return hit?.distance ?? ray.far
   }
 
   function visibilityChanged() {
@@ -147,7 +148,8 @@ export async function presentImmersive(session: XRSession, options: EntryOptions
       movement.update(time,frame)
       stage.updateMatrixWorld(true)
       hover.clear()
-      point(false)
+      const distance = point(false) ?? 0
+      materials.gold.update(ray,distance,reduced ? 0 : time*.001)
       const room = roomAt(movement.head)
       if (room !== current) {
         library.get(current.id)!.stop()

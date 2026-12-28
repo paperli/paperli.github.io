@@ -1,17 +1,17 @@
 import {
   CanvasTexture, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  PlaneGeometry, SRGBColorSpace, TextureLoader, VideoTexture, Vector2,
+  PlaneGeometry, RingGeometry, ShapeGeometry, SRGBColorSpace, TextureLoader, VideoTexture, Vector2, type ShaderMaterial,
 } from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import type portfolio from '../content.json'
 import type {createVisor} from './headset'
 import type {createSpatialSculpture} from './sculpture'
+import {phoneFactory} from './phones'
 
-import {galleryMaterials, ink, installRoom, inscription, link, plaque, shadow, type Navigate} from './gallery'
-import {rooms, type Chapter} from './floor-plan'
+import {galleryMaterials, installRoom, inscription, shadow, type Navigate} from './gallery'
+import {installations, phoneRadius, rooms, type Chapter} from './floor-plan'
 
 const assets = '/assets/portfolio/'
-export type SceneState = {experience: number}
 export type Target = {surface: Mesh, action: () => void, aim?: Vector2}
 
 function label(parent: Group, width: number, height: number, x: number, y: number, z: number, font = 'Inter Tight') {
@@ -53,6 +53,24 @@ function block(parent: Group, dimensions: [number, number, number], position: [n
   mesh.position.set(...position)
   parent.add(mesh)
   return mesh
+}
+
+type Placement = typeof installations.Principles[number]
+
+function station(parent:Group, {x,z,yaw}:Placement) {
+  const stand = new Group()
+  stand.position.set(x,0,z)
+  stand.rotation.y = yaw
+  parent.add(stand)
+  return stand
+}
+
+// A brass inlay follows the arc of the phones, flush with the walkable floor.
+function inlay(parent:Group,radius:number,span:number,width:number,material:ShaderMaterial) {
+  const ring = new Mesh(new RingGeometry(radius-width,radius,128,1,Math.PI/2-span/2,span),material)
+  ring.rotation.x = -Math.PI/2
+  ring.position.y = .004
+  parent.add(ring)
 }
 
 const textureLoader = new TextureLoader()
@@ -113,7 +131,7 @@ function controllerMaterial(accent: string) {
   return new MeshBasicMaterial({map, toneMapped: false})
 }
 
-export function buildChapter(chapter: Chapter, root: Group, state: SceneState, onContact: (id: string) => void,
+export function buildChapter(chapter: Chapter, root: Group, onContact: (id: string) => void,
   factories: {sculpture: typeof createSpatialSculpture, visor: typeof createVisor}, reduced: boolean,
   content: typeof portfolio, navigate: Navigate, materials: ReturnType<typeof galleryMaterials>) {
   const group = new Group()
@@ -121,6 +139,11 @@ export function buildChapter(chapter: Chapter, root: Group, state: SceneState, o
   const targets: Target[] = []
   const room = installRoom(group,rooms[chapter],materials,targets,navigate,content,onContact,reduced)
   const controls = room.controls
+  function goldEdge(parent:Group,w:number,d:number,y:number) {
+    const edge = new Mesh(new RoundedBoxGeometry(w,.02,d,2,.008),materials.gold.metal)
+    edge.position.y = y
+    parent.add(edge)
+  }
   let update = (_time: number) => {}
   let stop = () => {}
   let release = () => {}
@@ -128,15 +151,23 @@ export function buildChapter(chapter: Chapter, root: Group, state: SceneState, o
   switch (chapter) {
     case 'Principles': {
       const sculptures = content.principles.map((principle,i)=>{
-        const x = (i-1)*2.42
-        block(group,[1.53,.78,1.18],[x,.39,-2.8],0xe7ddd0,.04)
-        shadow(group,[x,.008,-2.8],2.4,1.95)
-        shadow(group,[x,.79,-2.8],1.45,.91)
+        const placement = installations.Principles[i]
+        const stand = station(group,placement)
+        const {width:w,depth:d} = placement
+        shadow(stand,[0,.008,0],w*1.7,d*1.8)
+        block(stand,[w-.2,.12,d-.2],[0,.06,0],0x352626)
+        const base = block(stand,[w,.61,d],[0,.425,0],0x473331,.045)
+        goldEdge(stand,w-.024,d-.024,.74)
+        block(stand,[w,.056,d],[0,.778,0],0xfff5e5,.02)
+        room.blockers.push(base)
+        shadow(stand,[0,.81,0],w,d*.83)
         const {fins,update:shape} = factories.sculpture()
-        fins.position.set(x,1.63,-2.8)
-        group.add(fins)
-        const quote = label(group,2.28,.77,x,2.92,-3.99)
-        quote.write(principle.lines,121,'#fff6dd')
+        fins.position.set(0,1.67,0)
+        fins.scale.setScalar(.30)
+        stand.add(fins)
+        // The animated forms cannot obscure the words at seated eye height.
+        const quote = label(stand,w-.18,.55,0,.43,d/2+.005)
+        quote.write(principle.lines,90,'#fff6dd')
         return (time:number) => shape(principle.id as Parameters<typeof shape>[0],reduced ? .35 : time*.00048)
       })
       update = time=>sculptures.forEach(animate=>animate(time))
@@ -192,46 +223,40 @@ export function buildChapter(chapter: Chapter, root: Group, state: SceneState, o
       break
     }
     case 'VR': {
-      shadow(group,[0,.008,-3.49],5.45,2.16)
-      shadow(group,[0,.863,-3.45],2.47,.91)
-      block(group, [3.8, .095, .91], [0, .81, -3.49], 0xc7c5c8)
-      for (const side of [-1, 1]) block(group, [.23, .78, .68], [side * 1.46, .39, -3.49], 0x797782)
-      const visor = factories.visor()
-      visor.object.scale.setScalar(.54)
-      visor.object.position.set(0, 1.75, -3.36)
-      group.add(visor.object)
-      const originalMaterial = visor.display.material
-      const maps = content.xr.experiences.map((experience, i) => {
-        const material = imageMaterial(experience.image)
-        material.map!.flipY = false
-        material.map!.repeat.y = .65
-        material.map!.offset.y = i === 0 ? .28 : .2
-        return material
-      })
-      const heading = label(group, 2.67, .25, 0, 2.46, -2.86)
-      let last = -1
-      update = () => {
-        if (last === state.experience) return
-        last = state.experience
-        visor.display.material = maps[last]
-        const experience = content.xr.experiences[last]
-        heading.write([`${experience.title} · ${experience.credit}`], 74, '#fff3dc')
+      for (const experience of content.xr.experiences) {
+        const driving = experience.id === 'driving'
+        const stand = station(group,installations.VR[driving ? 0 : 1])
+
+        shadow(stand,[0,.008,0],3.35,1.85)
+        block(stand,[2.04,.13,.76],[0,.065,0],0x1b2832)
+        const base = block(stand,[2.26,.79,.9],[0,.495,0],0x273e4e,.055)
+        goldEdge(stand,2.28,.92,.887)
+        block(stand,[2.3,.064,.94],[0,.927,0],0xdedbd2)
+        shadow(stand,[0,.962,0],2.18,.77)
+        for (const x of [-.61,.61]) {
+          block(stand,[.072,.27,.07],[x,1.08,0],0xd5ac70)
+        }
+        inscription(stand,[0,.586,.455],2.03,.24,experience.title,148)
+        inscription(stand,[0,.359,.455],1.92,.16,experience.credit,96,0xf3c782)
+
+        const visor = factories.visor()
+        visor.object.scale.setScalar(.63)
+        // The shared model is authored forward of its origin. Center the
+        // housing over the two supports and keep the notch unobstructed.
+        visor.object.position.set(0,1.7,-.43)
+        stand.add(visor.object)
+        const view = textureLoader.load(assets + experience.image)
+        view.colorSpace = SRGBColorSpace
+        view.flipY = false
+        view.repeat.y = .581
+        view.offset.y = driving ? .31 : .22
+        visor.display.material.map = view
+        room.blockers.push(base,visor.display)
       }
-      release = () => {
-        originalMaterial.dispose()
-        maps.forEach(material => { material.map?.dispose(); material.dispose() })
-      }
-      content.xr.experiences.forEach((item, i) => {
-        const x = (i-.5)*.85
-        plaque(group,[.8,.29,.07],[x,.835,-3.012])
-        const plate = inscription(group,[x,.835,-2.97],.76,.26,item.label,96,ink)
-        controls.push(link(plate,targets,()=>{ state.experience = i },()=>state.experience === i))
-      })
       break
     }
     case 'Apps': {
-      shadow(group,[0,.008,-3.2],5.1,2.14)
-      block(group, [3.08, .89, .93], [0, .445, -3.2], 0xe3b99e, .06)
+      inlay(group,phoneRadius,Math.PI*.6,.027,materials.gold.metal)
       const video = document.createElement('video')
       video.playsInline = true
       video.muted = true
@@ -241,7 +266,8 @@ export function buildChapter(chapter: Chapter, root: Group, state: SceneState, o
       const activeMaterial = new MeshBasicMaterial({map: videoMap, toneMapped: false})
       let active = -1
       let playback = 0
-      const screens: Mesh<PlaneGeometry, MeshBasicMaterial>[] = []
+      const createPhone = phoneFactory()
+      const screens: Mesh<ShapeGeometry, MeshBasicMaterial>[] = []
       const posters = content.mobile.projects.map(project => imageMaterial(project.poster))
       stop = () => {
         playback++
@@ -258,8 +284,21 @@ export function buildChapter(chapter: Chapter, root: Group, state: SceneState, o
         videoMap.dispose()
       }
       content.mobile.projects.forEach((project, i) => {
-        const x = (i - 1) * .83
-        const screen = device(group, .61, 1.22, x, 1.74, -2.82, (1 - i) * .09, posters[i])
+        const placement = installations.Apps[i]
+        const stand = station(group,placement)
+        const {width:w,depth:d} = placement
+        shadow(stand,[0,.008,0],2.6,1.63)
+        block(stand,[w-.20,.115,d-.13],[0,.0575,0],0x201b23)
+        const base = block(stand,[w,.61,d],[0,.42,0],0x422f33,.05)
+        goldEdge(stand,w-.018,d-.018,.735)
+        block(stand,[w,.056,d],[0,.773,0],0xeedec8,.02)
+        block(stand,[.13,.31,.105],[0,.93,-.05],0xb48d63)
+        shadow(stand,[0,.805,0],1.2,.57)
+        const {body,screen,frame} = createPhone(posters[i],i)
+        body.position.set(0,1.91,.024)
+        body.scale.setScalar(.945)
+        stand.add(body)
+        room.blockers.push(base,frame)
         screens.push(screen)
         const toggle = () => {
           if (active === i) { stop(); return }
@@ -273,20 +312,22 @@ export function buildChapter(chapter: Chapter, root: Group, state: SceneState, o
             if (playback === attempt) stop()
           })
         }
-        targets.push({surface: screen, action: toggle})
-        block(group,[.09,.35,.09],[x,1,-2.9],0xb6825c)
-        shadow(group,[x,.896,-2.96],.51,.36)
-        plaque(group,[.78,.29,.04],[x,.692,-2.728])
-        const title = inscription(group,[x+.082,.692,-2.7],.575,.27,project.name,89,ink)
-        const play = inscription(group,[x-.276,.692,-2.696],.17,.17,'▶',66,ink)
-        const pause = inscription(group,[x-.276,.692,-2.696],.17,.17,'Ⅱ',68,0xa9310a)
-        targets.push({surface:play,action:toggle})
-        const paint = link(title,targets,toggle,()=>active === i)
-        controls.push((hover,time,dt)=>{
+        const title = inscription(stand,[.103,.51,.448],.94,.22,project.name,137)
+        inscription(stand,[0,.30,.448],1.26,.15,project.short,86,0xe7c583)
+        const play = inscription(stand,[-.485,.51,.448],.18,.18,'▶',104)
+        const pause = inscription(stand,[-.485,.51,.448],.18,.18,'Ⅱ',104,0xfac370)
+        // The whole front caption is selectable. The plinth sides and
+        // the metal back of the phone should only stop the beam.
+        const caption = new Mesh(new PlaneGeometry(w-.06,.56),new MeshBasicMaterial({visible:false}))
+        caption.position.set(0,.42,d/2+.009)
+        stand.add(caption)
+        targets.push({surface:screen,action:toggle},{surface:caption,action:toggle})
+        controls.push(hover=>{
           play.visible = active !== i
           pause.visible = !play.visible
-          if (hover.has(screen) || hover.has(play)) hover.add(title)
-          paint(hover,time,dt)
+          const aimed = hover.has(screen) || hover.has(caption)
+          title.material.color.setHex(aimed ? 0x82fff3 : active===i ? 0xfac370 : 0xffefd2)
+          base.material.emissive.setHex(aimed ? 0x192528 : 0x000000)
         })
       })
       break
