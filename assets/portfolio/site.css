@@ -53,7 +53,7 @@ header::before {
   transition:opacity .35s
 }
 header.scrolled::before {opacity:1}
-header.away {opacity:0;pointer-events:none;transform:translateY(-12px)}
+header.away {opacity:0;pointer-events:none;transform:translateY(18px)}
 .identity {gap:11px;min-height:44px}
 .identity img {width:37px;height:auto;transition:transform .4s var(--ease)}
 .identity strong {font-size:22px;letter-spacing:-.032em;font-weight:650}
@@ -62,7 +62,9 @@ header nav {gap:clamp(20px,2.45vw,44px)}
 .contact,.scroll-link {letter-spacing:-.02em;font-size:15px;min-height:44px}
 .contact {gap:6px}
 .contact .icon,.case .icon {width:13px;height:13px;transition:transform .3s var(--ease)}
-.contact .small-icon {display:none}
+header .contact .small-icon {display:block}
+header .contact:not(.cv)>.icon,header .cv .small-icon {display:none}
+header .contact .small-icon .icon {width:16px;height:16px}
 header .cv {border:1px solid #bdbcb6;border-radius:40px;padding:0 18px;gap:9px;min-height:40px}
 header .cv .icon {width:16px;height:16px}
 
@@ -186,7 +188,7 @@ h2 {font-size:clamp(48px,5.5vw,112px);font-weight:500;letter-spacing:-.034em;lin
 }
 .headset {z-index:2;filter:drop-shadow(0 24px 34px #231e1d3c)}
 #visor {
-  position:absolute;width:min(87%,108svh);height:auto;left:50%;top:52%;
+  position:absolute;width:min(81%,89.8svh);height:auto;left:50%;top:52%;
   opacity:var(--fallback-visor,1);
   transform:translate(-50%,-50%) scale(var(--fallback-scale,1));
 }
@@ -249,8 +251,17 @@ footer h2 {font-size:clamp(72px,8.5vw,180px);margin:26px 0}
 footer p {font-size:clamp(18px,1.55vw,32px);line-height:1.45;font-weight:430;letter-spacing:-.025em;max-width:39ch}
 footer .contact {padding:22px 0;font-size:clamp(18px,1.43vw,32px);border-bottom:1px solid #d4d1c9;gap:18px}
 footer .contact .icon {width:1em;height:1em}
-footer nav {transform:translateY(18px);opacity:.85;transition:opacity .55s ease,transform .65s var(--ease)}
-header.away~footer nav,footer nav:focus-within {opacity:1;transform:none}
+footer .contact .small-icon {display:grid;place-items:center;width:24px;flex:none}
+footer .small-icon .icon {width:19px;height:19px}
+footer .cv>.icon {visibility:hidden}
+footer .contact {transition:opacity .38s ease,transform .55s var(--ease)}
+body.links-in-header footer .contact {
+  opacity:0;transform:translateY(-22px);
+}
+footer .contact:nth-child(2) {transition-delay:45ms}
+footer .contact:nth-child(3) {transition-delay:90ms}
+footer .contact:nth-child(4) {transition-delay:135ms}
+body.links-in-header footer nav:focus-within .contact {opacity:1;transform:none}
 .handle {color:#64625d;margin-left:auto;font-size:.88em}
 @media(hover:hover) {
   .identity:hover img {transform:rotate(-10deg)}
@@ -299,10 +310,10 @@ header.away~footer nav,footer nav:focus-within {opacity:1;transform:none}
   header .contact {justify-content:center;min-width:44px;min-height:44px}
   header .contact .small-icon {display:block}
   header .contact>.icon, header .contact .contact-name {display:none}
-  header .contact.cv .contact-name {display:block}
+  header .contact.cv .contact-name {display:none}
   header .contact.cv {padding:0;gap:0;min-width:44px;min-height:44px;font-size:14px;border:0}
-  header .contact.cv .small-icon {display:none}
-  header .small-icon .icon {width:20px;height:20px}
+  header .contact.cv .small-icon {display:block}
+  header .contact .small-icon .icon {width:20px;height:20px}
   .linkedin .icon {stroke-width:3}
   .github .icon {stroke-width:1.8}
   .hero {height:auto;min-height:96svh;grid-template-rows:1fr auto}
@@ -336,7 +347,7 @@ header.away~footer nav,footer nav:focus-within {opacity:1;transform:none}
   .player.two {right:13%}
   .vr-lab {object-position:93% 50%}
   .xr .tabs {bottom:calc(10% + var(--tab-rise,11svh))}
-  #visor {width:115%}
+  #visor {width:81%}
   .tabs button {width:102px}
   .tabs {bottom:10%}
   .mobile {padding:calc(var(--bar) + 26px) 0 72px}
@@ -355,7 +366,7 @@ header.away~footer nav,footer nav:focus-within {opacity:1;transform:none}
   footer {padding:90px var(--gutter);display:block}
   footer h2 {font-size:clamp(68px,16vw,115px);margin:20px 0}
   footer nav {margin-top:40px}
-  footer .contact {padding:18px 0}
+  footer .contact {padding:18px 0;gap:11px}
 }
 @media(max-width:360px) {
   .identity strong {font-size:17px}

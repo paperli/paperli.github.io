@@ -175,6 +175,7 @@ function layout(){
   if (!header.contains(document.activeElement) || !document.activeElement?.matches(':focus-visible')) {
     header.classList.toggle('away',end)
     header.inert = end
+    document.body.classList.toggle('links-in-header',!end)
   }
   if (gameRect.top<h && gameRect.bottom>0) {
     const p = motion.matches ? 0.5 : progress(gameRect)

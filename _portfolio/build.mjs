@@ -22,7 +22,7 @@ const label = text => `<span class="label">${asterisk}${text}</span>`
 const social = footer => contacts.map(({id,href,handle,label})=>{
   const action = id==='cv'?'download="Paper-Lee-CV.pdf"':id==='email'?'':'target="_blank" rel="noopener"'
   return `<a class="contact ${id}" href="${href}" ${action} aria-label="${label}, ${handle}">
-      ${footer?'':`<span class="small-icon">${icon(id)}</span>`}
+      <span class="small-icon">${icon(id)}</span>
       <span class="contact-name">${label}</span>
       ${footer?`<span class="handle">${handle}</span>`:''}
       ${icon(id==='cv'?'cv':'out')}

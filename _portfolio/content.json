@@ -69,7 +69,6 @@
   "xr": {
     "title": "Virtual reality",
     "background": "vr-lab.webp",
-    "model": "headset.glb",
     "experiences": [
       {
         "id": "driving",

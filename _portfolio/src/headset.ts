@@ -1,21 +1,47 @@
 import {
-  DirectionalLight, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial,
-  PerspectiveCamera, Scene, SRGBColorSpace, TextureLoader, Vector2, WebGLRenderer,
+  DirectionalLight, ExtrudeGeometry, Group, HemisphereLight, MathUtils, Mesh,
+  MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, Scene, Shape,
+  ShapeGeometry, SRGBColorSpace, TextureLoader, Vector2, WebGLRenderer,
 } from 'three'
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import type content from '../content.json'
+
+// Trace the same outline for each layer, including the opening for the nose.
+function visorOutline(halfWidth: number, halfHeight: number, corner: number, notch: number, rise: number) {
+  const shape = new Shape()
+  const x = halfWidth
+  const y = halfHeight
+  shape.moveTo(-x + corner, y)
+  shape.lineTo(x - corner, y)
+  shape.quadraticCurveTo(x, y, x, y - corner)
+  shape.lineTo(x, -y + corner)
+  shape.quadraticCurveTo(x, -y, x - corner, -y)
+  shape.lineTo(notch, -y)
+  shape.bezierCurveTo(notch * .58, -y, notch * .48, -y + rise, 0, -y + rise)
+  shape.bezierCurveTo(-notch * .48, -y + rise, -notch * .58, -y, -notch, -y)
+  shape.lineTo(-x + corner, -y)
+  shape.quadraticCurveTo(-x, -y, -x, -y + corner)
+  shape.lineTo(-x, y - corner)
+  shape.quadraticCurveTo(-x, y, -x + corner, y)
+  return shape
+}
+
+function housingLayer(shape: Shape, depth: number, bevel: number, z: number, color: number) {
+  const geometry = new ExtrudeGeometry(shape, {
+    depth, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 5, curveSegments: 20,
+  })
+  const mesh = new Mesh(geometry, new MeshStandardMaterial({color, roughness: .36}))
+  mesh.position.z = z
+  return mesh
+}
 
 export async function headset(canvas: HTMLCanvasElement, prefix: string, xr: typeof content.xr) {
   const loader = new TextureLoader()
-  const [model, maps] = await Promise.all([
-    new GLTFLoader().loadAsync(prefix + xr.model),
-    Promise.all(xr.experiences.map(async experience => {
-      const map = await loader.loadAsync(prefix + experience.image)
-      map.colorSpace = SRGBColorSpace
-      map.flipY = false
-      return map
-    })),
-  ])
+  const maps = await Promise.all(xr.experiences.map(async experience => {
+    const map = await loader.loadAsync(prefix + experience.image)
+    map.colorSpace = SRGBColorSpace
+    map.flipY = false
+    return map
+  }))
   const renderer = new WebGLRenderer({canvas, alpha: true, antialias: true, powerPreference: 'low-power'})
   const camera = new PerspectiveCamera(32, 1, .03, 100)
   const scene = new Scene()
@@ -23,11 +49,25 @@ export async function headset(canvas: HTMLCanvasElement, prefix: string, xr: typ
   key.position.set(-4, 7, 3)
   const rim = new DirectionalLight(0xddeeff, 3.5)
   rim.position.set(4, 2, -2)
-  const object = model.scene
+  const object = new Group()
+  object.add(
+    housingLayer(visorOutline(1.69, .79, .38, .51, .41), .48, .065, .44, 0xe2e0db),
+    housingLayer(visorOutline(1.63, .73, .32, .52, .44), .038, .034, .983, 0x201f22),
+  )
   scene.add(object, new HemisphereLight(0xf0f4ff, 0x706271, 2), key, rim)
 
-  const display = object.getObjectByName('Display') as Mesh
+  const displayWidth = 1.59
+  const displayHeight = .69
+  const geometry = new ShapeGeometry(visorOutline(displayWidth, displayHeight, .29, .53, .45), 24)
+  const positions = geometry.getAttribute('position')
+  const uv = geometry.getAttribute('uv')
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, .5 + positions.getX(i) / (2 * displayWidth), .5 - positions.getY(i) / (2 * displayHeight))
+  }
   const screen = new MeshBasicMaterial({map: maps[0], toneMapped: false})
+  const display = new Mesh(geometry, screen)
+  display.position.z = 1.062
+  object.add(display)
   const viewport = {value: new Vector2(1, 1)}
   const imageAspect = {value: 4 / 3}
   const visorBlend = {value: 0}
@@ -53,7 +93,6 @@ export async function headset(canvas: HTMLCanvasElement, prefix: string, xr: typ
         diffuseColor *= texture2D(map, mix(projectedUV, visorUV, visorBlend));
       `)
   }
-  display.material = screen
   let reveal = 0
 
   function draw() {
@@ -61,13 +100,13 @@ export async function headset(canvas: HTMLCanvasElement, prefix: string, xr: typ
     const halfFov = Math.tan(degToRad(camera.fov / 2))
     const aspect = camera.aspect
     // Fill the frame at entry, then size the visor against both viewport axes.
-    const closeHeight = Math.min(1.04, 2.48 / aspect)
+    const closeHeight = Math.min(.35, 2.68 / aspect)
     const wideHeight = Math.max(3.68 / Math.min(.84 * aspect, .96), 2.45)
     const visibleHeight = lerp(closeHeight, wideHeight, reveal)
-    const rotation = smoothstep(reveal, .17, 1)
+    const tilt = Math.sin(Math.PI * reveal) * smoothstep(reveal, .16, .48)
     camera.position.set(0, 0, 1.07 + visibleHeight / (2 * halfFov))
-    camera.lookAt(0, -rotation * visibleHeight * .028, 0)
-    object.rotation.set(.13 * rotation, -.27 * rotation, -.105 * rotation)
+    object.position.y = -reveal * visibleHeight * .022
+    object.rotation.set(.115 * tilt, -.29 * tilt, -.10 * tilt)
     visorBlend.value = smoothstep(reveal, .035, .76)
     renderer.render(scene, camera)
   }
