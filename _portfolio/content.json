@@ -68,7 +68,7 @@
   },
   "xr": {
     "title": "Virtual reality",
-    "background": "alpine.webp",
+    "background": "vr-lab.webp",
     "model": "headset.glb",
     "experiences": [
       {

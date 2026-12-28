@@ -101,8 +101,8 @@ em {font:italic 400 1.12em/1.04 var(--serif);letter-spacing:-.026em}
   filter:blur(11px);transform:rotate(-3deg)
 }
 .sculpture,.headset {isolation:isolate}
-.sculpture>*,.headset>* {position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.sculpture:has(.ready) img,.headset:has(.ready) img {visibility:hidden}
+.sculpture>* {position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.sculpture:has(.ready) img {visibility:hidden}
 canvas {opacity:0}
 canvas.ready {opacity:1}
 .hero-footer {
@@ -129,7 +129,7 @@ canvas.ready {opacity:1}
 #motion.stopped .icon {fill:currentColor}
 
 /* Full-width work scenes */
-.gaming,.xr,.mobile {position:relative;isolation:isolate;overflow:clip}
+.gaming,.mobile {position:relative;isolation:isolate;overflow:clip}
 .gaming {scroll-margin-top:calc(var(--bar) * .2)}
 .work-copy {position:absolute;top:calc(var(--bar) + 3vw);left:var(--gutter);z-index:2}
 h2 {font-size:clamp(48px,5.5vw,112px);font-weight:500;letter-spacing:-.034em;line-height:1}
@@ -174,17 +174,35 @@ h2 {font-size:clamp(48px,5.5vw,112px);font-weight:500;letter-spacing:-.034em;lin
 }
 .two .buzzer {background:linear-gradient(140deg,#ffdf82,#ff7c20 64%,#f44c02);box-shadow:inset 0 2px 2px #fff9,0 4px 0 #c9441b,0 0 0 6px #39187a99,0 6px 0 7px #3b1873,0 13px 20px #2b15579c}
 .buzzer .icon {width:47%;height:47%;stroke-width:2.2}
-.xr {height:max(56vw,min(100svh,74vw));background:#a6bddb}
-.xr .work-copy {top:calc(var(--bar) + 2vw);color:#101c34}
-.alpine {
-  position:absolute;width:100%;height:100%;object-fit:cover;inset:0;
-  transition:filter 1s ease;transform:scale(var(--push,1.02))
+.xr {min-height:186svh;position:relative;background:#a3a19e;isolation:isolate}
+.xr-stage {position:sticky;top:0;height:100svh;overflow:clip;isolation:isolate}
+.vr-lab,.vr-world,.headset,#headset {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.vr-lab,.vr-world {object-fit:cover}
+.vr-lab {filter:brightness(.88)}
+.vr-world {
+  z-index:1;opacity:var(--world,0);
+  clip-path:inset(calc(29% * var(--fallback-mask,0)) calc(16% * var(--fallback-mask,0))
+    round calc(12% * var(--fallback-mask,0)));
 }
-.xr.dental .alpine {filter:sepia(.23) saturate(.8) hue-rotate(-18deg)}
-.headset {
-  position:absolute;left:50%;top:54%;width:min(74%,106svh);aspect-ratio:1.5625;
-  transform:translate(-50%,calc(-50% + var(--lift,0)));
-  filter:drop-shadow(0 26px 25px #10162d55)
+.headset {z-index:2;filter:drop-shadow(0 24px 34px #231e1d3c)}
+#visor {
+  position:absolute;width:min(87%,108svh);height:auto;left:50%;top:52%;
+  opacity:var(--fallback-visor,1);
+  transform:translate(-50%,-50%) scale(var(--fallback-scale,1));
+}
+.headset:has(.ready) #visor {visibility:hidden}
+.xr-stage:has(.ready) .vr-world {opacity:0}
+.xr-stage::after {
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:3;
+  opacity:var(--room,1);
+  background:linear-gradient(180deg,#eeebe6c7,transparent 36%,transparent 76%,#211f2030);
+}
+.xr .work-copy {z-index:4;top:calc(var(--bar) + 2vw);color:#21201f;opacity:var(--caption,1)}
+.xr .work-copy:focus-within {opacity:1}
+.xr .tabs {z-index:4}
+@media(prefers-reduced-motion:reduce) {
+  .xr {min-height:0}
+  .xr-stage {position:relative}
 }
 .tabs {
   position:absolute;bottom:7%;left:50%;transform:translateX(-50%);gap:3px;padding:5px;
@@ -260,10 +278,8 @@ header.away~footer nav,footer nav:focus-within {opacity:1;transform:none}
   .identity span {font-size:12px;margin:0}
   .identity strong {line-height:1.1}
   .hero {height:clamp(620px,90svh,88vw)}
-  .headset {width:78%}
   .work-copy {top:calc(var(--bar) + 16px)}
   .xr .work-copy {top:calc(var(--bar) + 10px)}
-  .xr {height:max(80vw,680px)}
   .gaming {height:70vw}
   .room {width:128%;top:48.8%}
   .player {width:19.5%;left:7.5%;bottom:-3%}
@@ -318,9 +334,9 @@ header.away~footer nav,footer nav:focus-within {opacity:1;transform:none}
   .room::after {top:auto;bottom:-1px;height:13%;transform:rotate(180deg)}
   .player {bottom:-6%;left:13%;width:min(35%,31svh)}
   .player.two {right:13%}
-  .xr {height:clamp(630px,130vw,925px)}
-  .alpine {object-position:50% 50%}
-  .headset {width:122%;top:55%}
+  .vr-lab {object-position:93% 50%}
+  .xr .tabs {bottom:calc(10% + var(--tab-rise,11svh))}
+  #visor {width:115%}
   .tabs button {width:102px}
   .tabs {bottom:10%}
   .mobile {padding:calc(var(--bar) + 26px) 0 72px}

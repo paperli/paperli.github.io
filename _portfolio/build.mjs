@@ -96,16 +96,19 @@ const page = `<!DOCTYPE html>
     </section>
 
     <section class="xr" aria-label="${xr.title}">
-      <img class="alpine" loading="lazy" src="${prefix}${xr.background}" alt="">
-      <div class="work-copy"><h2>${xr.title}</h2>
-        ${xr.experiences.map((p,i)=>`<p role="tabpanel" id="experience-${i}" aria-labelledby="tab-${i}" ${i?'hidden':''}>${projectLink(p,p.title+' · '+p.credit)}</p>`).join('')}
-      </div>
-      <div class="headset">
-        <img id="visor" loading="lazy" src="${prefix}${xr.experiences[0].poster}" alt="${xr.experiences[0].alt}">
-        <canvas id="headset" aria-hidden="true"></canvas>
-      </div>
-      <div class="tabs" role="tablist" aria-label="VR projects">
-        ${xr.experiences.map(({label},i)=>`<button role="tab" aria-selected="${i===0}" id="tab-${i}" aria-controls="experience-${i}" tabindex="${i?-1:0}">${label}</button>`).join('')}
+      <div class="xr-stage">
+        <img class="vr-lab" loading="lazy" src="${prefix}${xr.background}" alt="">
+        <img class="vr-world" id="vr-world" loading="lazy" src="${prefix}${xr.experiences[0].image}" alt="${xr.experiences[0].alt}">
+        <div class="work-copy"><h2>${xr.title}</h2>
+          ${xr.experiences.map((p,i)=>`<p role="tabpanel" id="experience-${i}" aria-labelledby="tab-${i}" ${i?'hidden':''}>${projectLink(p,p.title+' · '+p.credit)}</p>`).join('')}
+        </div>
+        <div class="headset">
+          <img id="visor" loading="lazy" src="${prefix}${xr.experiences[0].poster}" alt="">
+          <canvas id="headset" aria-hidden="true"></canvas>
+        </div>
+        <div class="tabs" role="tablist" aria-label="VR projects">
+          ${xr.experiences.map(({label},i)=>`<button role="tab" aria-selected="${i===0}" id="tab-${i}" aria-controls="experience-${i}" tabindex="${i?-1:0}">${label}</button>`).join('')}
+        </div>
       </div>
     </section>
 

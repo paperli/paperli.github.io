@@ -33,7 +33,7 @@ The hero advances every nine seconds. It suspends its clock when the controls ha
 
 The Weekend TV image and wordmark come from the local Hub web checkout and mobile projects. The controller artwork is a stylized version of the microphone buzzer in the Hub demo controller. The room and hands form separate rendered layers with scroll-driven movement. [Artwork notes](artwork.md) record the generated background and hand assets.
 
-The headset adapts the Headset node in `assets/models/vr/vr_playground.gltf` with a neutral shell and curved display. Its driving and dental screens come from the VR Driving Tour and Medical Training In VR case studies. Each tab has a rendered fallback for browsers without WebGL.
+The headset adapts the Headset node in `assets/models/vr/vr_playground.gltf` with a neutral shell and curved display. Its driving and dental screens come from the VR Driving Tour and Medical Training In VR case studies. The selected case study fills the frame at entry. A scroll-driven camera pullback maps the still into the curved visor and reveals the gray lab around it. Each tab has a rendered fallback for browsers without WebGL. Reduced motion shows the final lab composition from the start.
 
 Gallery AR, Woca, and Fascroll use 11-second silent motion edits of the original case study screens. The archived case studies link to the original demos. The controllers and phone screens are portfolio presentations, with no remote game service or microphone access.
 

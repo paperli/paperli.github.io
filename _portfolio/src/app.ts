@@ -78,10 +78,11 @@ function chooseExperience(index:number) {
   })
   const project = xr.experiences[index]
   const fallback = one<HTMLImageElement>('#visor')
-  fallback.alt = project.alt
+  const world = one<HTMLImageElement>('#vr-world')
+  world.alt = project.alt
+  world.src = prefix+project.image
   fallback.src = prefix+project.poster
-  vr.classList.toggle('dental',project.id==='dental')
-  headset?.select(index,!motion.matches)
+  headset?.select(index)
 }
 function pauseReels() {videos.forEach(video=>video.pause())}
 async function toggleReel(index:number) {
@@ -182,10 +183,17 @@ function layout(){
     gaming.style.setProperty('--second',(1-ease((p-.08)*2.33))*76+'%')
   }
   if (xrRect.top<h && xrRect.bottom>0) {
-    const p = motion.matches ? 0.5 : progress(xrRect)
-    vr.style.setProperty('--push',String(1.065-.06*p))
-    vr.style.setProperty('--lift',(1-ease(p*2.25))*44+'%')
-    headset?.pose(p)
+    const distance = clamp(-xrRect.top / (h * .76))
+    const t = clamp((distance - .1) / .9)
+    const reveal = motion.matches ? 1 : t * t * (3 - 2 * t)
+    vr.style.setProperty('--world',String(1 - clamp((reveal - .04) / .56)))
+    vr.style.setProperty('--fallback-visor',String(clamp((reveal - .21) / .38)))
+    vr.style.setProperty('--fallback-scale',String(1 + (1-reveal)**2 * 2.6))
+    vr.style.setProperty('--room',String(clamp((reveal - .14) / .58)))
+    vr.style.setProperty('--caption',String(clamp((reveal - .46) / .43)))
+    vr.style.setProperty('--tab-rise',Math.round(reveal * 11) + 'svh')
+    vr.style.setProperty('--fallback-mask',String(clamp((reveal - .11) / .61)))
+    headset?.pose(reveal)
   }
   if (appRect.top<h+50 && appRect.bottom>0) {
     const progress = (h-appRect.top)/Math.min(h*.65,appRect.height*.88)
@@ -230,7 +238,7 @@ if ('WebGL2RenderingContext' in window && formCanvas.getContext('webgl2', {
     try {
       const module = await import('./headset')
       headset = await module.headset(headsetCanvas,prefix,xr)
-      headset.select(state.experience,false)
+      headset.select(state.experience)
       requestLayout()
     } catch(error) {console.warn('Using headset poster',error)}
   },{rootMargin:'550px'})
