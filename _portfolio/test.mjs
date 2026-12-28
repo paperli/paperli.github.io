@@ -56,6 +56,12 @@ async function checkPlayers(page,width,height) {
   assert(blue>26 && orange>26,'Both controllers at '+width+'×'+height)
 }
 async function exercise(page,render3d) {
+  const brand = await page.locator('.identity strong, footer h2').evaluateAll(async titles => {
+    const faces = await document.fonts.load('600 24px "Pixelify Sans"', 'Paper Lee')
+    return faces.length > 0 && titles.length === 2 &&
+      titles.every(title => getComputedStyle(title).fontFamily.startsWith('"Pixelify Sans"'))
+  })
+  assert(brand, 'Pixelify Sans loads for both nameplates')
   if(render3d) await page.waitForSelector('#sculpture.ready')
   else assert.equal(await page.locator('canvas.ready').count(),0)
   assert.equal(await selected(page),'01')
@@ -73,6 +79,7 @@ async function exercise(page,render3d) {
   await delay(page)
   assert.equal(new URL(page.url()).hash,'#work')
   await checkScene(page,'lounge','.players',render3d)
+  assert.equal(await page.locator('.tv-flash').evaluate(el=>getComputedStyle(el).opacity),'0')
   await page.waitForFunction(()=>Array.from(document.querySelectorAll('.player>img')).every(img=>img.naturalWidth>0 && img.clientHeight>0))
   const hub = await page.locator('.hub').boundingBox()
   assert(hub.y>60 && hub.y+hub.height<=900)
@@ -165,6 +172,31 @@ try {
     assert.deepEqual(phase,offset<0?[0,1,1]:[1,0,0])
   }
   console.log('TV assembly and reversal OK')
+  async function sample(section, top, property) {
+    await section.evaluate((el,top)=>{
+      scrollTo({top:scrollY+el.getBoundingClientRect().top-innerHeight*top,behavior:'instant'})
+    },top)
+    await delay(animated)
+    return section.evaluate((el,property)=>Number(el.style.getPropertyValue(property)),property)
+  }
+  const shine=top=>sample(stage,top,'--tv-flash')
+  assert.equal(await shine(.21),0)
+  const peak=await shine(.14)
+  assert(peak>.9)
+  await animated.waitForTimeout(600)
+  assert.equal(await shine(.14),peak,'Shine holds while scrolling is paused')
+  const falling=await shine(.08)
+  assert(falling>0 && falling<peak)
+  assert.equal(await shine(-.06),0)
+  assert.equal(await shine(.08),falling,'Shine follows reverse scrolling')
+  const lab=top=>sample(animated.locator('.xr'),top,'--room')
+  assert.equal(await lab(.6),0)
+  const entering=await lab(.15)
+  const pinned=await lab(0)
+  assert(entering>0 && entering<pinned && pinned<1,'VR pullback starts before the section pins')
+  assert.equal(await lab(-.54),1)
+  assert.equal(await lab(.15),entering)
+  console.log('Scroll-controlled TV shine and earlier VR pullback OK')
 } finally { await browser.close() }
 const fallback=await chromium.launch({channel:'chrome',args:['--disable-webgl']})
 try {

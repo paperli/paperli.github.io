@@ -48,6 +48,7 @@ const page = `<!DOCTYPE html>
   <meta property="og:image" content="https://paperworkstud.io${prefix}flow.webp">
   <link rel="icon" href="${prefix}mark.svg" type="image/svg+xml">
   <link rel="preload" as="font" crossorigin href="${prefix}inter.woff2" type="font/woff2">
+  <link rel="preload" as="font" crossorigin href="${prefix}pixelify-sans.woff2" type="font/woff2">
   <link rel="preload" as="font" crossorigin href="${prefix}serif.woff2" type="font/woff2">
   <link rel="stylesheet" href="${prefix}site.css">
   <script type="module" src="${prefix}app.js"></script>
@@ -96,6 +97,7 @@ const page = `<!DOCTYPE html>
         <div class="room" role="img" aria-label="${gaming.alt}">
           <img src="${prefix}${gaming.background}" alt="" width="1672" height="941">
           <img class="hub" loading="lazy" src="${prefix}${gaming.screen}" alt="">
+          <span class="tv-flash" aria-hidden="true"></span>
         </div>
         <div class="work-copy"><h2>${gaming.title}</h2><p>${gaming.credit}</p></div>
         <div class="players" aria-hidden="true">${player('one')}${player('two')}</div>
@@ -148,7 +150,11 @@ const page = `<!DOCTYPE html>
 `
 const cleanLines = text => text.replace(/[ \t]+$/gm, '')
 await writeFile('../index.html', cleanLines(page))
-const fonts = [['@fontsource-variable/inter-tight','inter-tight-latin-wght-normal','inter'],['@fontsource/instrument-serif','instrument-serif-latin-400-italic','serif']]
+const fonts = [
+  ['@fontsource-variable/inter-tight','inter-tight-latin-wght-normal','inter'],
+  ['@fontsource-variable/pixelify-sans','pixelify-sans-latin-wght-normal','pixelify-sans'],
+  ['@fontsource/instrument-serif','instrument-serif-latin-400-italic','serif'],
+]
 for (const [path,filename,name] of fonts) {
   await copyFile(`node_modules/${path}/files/${filename}.woff2`,out+name+'.woff2')
   await writeFile(out+name+'-license.txt',cleanLines(await readFile(`node_modules/${path}/LICENSE`,'utf8')))

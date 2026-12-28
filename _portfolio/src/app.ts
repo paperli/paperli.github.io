@@ -196,27 +196,32 @@ function layout(){
     }
     const room = settle(0, .6)
     const screen = settle(.30, .67)
+    // Peak just after the picture opens. Light and screen scrub together.
+    const flash = settle(.30, .36) * (1 - settle(.36, .56)) ** 2
     const left = 1 - settle(.33, .84)
     const right = 1 - settle(.46, 1)
     gaming.style.setProperty('--room-scale', String(1.09 - room * .053))
     gaming.style.setProperty('--room-light', String(.59 + room * .41))
     gaming.style.setProperty('--tv-height', String(.025 + screen * .975))
     gaming.style.setProperty('--tv-light', String(screen))
+    gaming.style.setProperty('--tv-flash', String(flash))
     gaming.style.setProperty('--player-one', String(left))
     gaming.style.setProperty('--player-two', String(right))
-    lounge?.pose(room,screen,left,right)
+    lounge?.pose(room,screen,left,right,flash)
   }
   if (xrRect.top<h && xrRect.bottom>0) {
-    const distance = clamp(-xrRect.top / (h * .76))
-    const t = clamp((distance - .1) / .9)
+    // Begin as the section enters and reach the midpoint when it pins.
+    const t = clamp(.5 - xrRect.top / (h * 1.08))
     const reveal = motion.matches ? 1 : t * t * (3 - 2 * t)
-    vr.style.setProperty('--world',String(1 - clamp((reveal - .04) / .56)))
-    vr.style.setProperty('--fallback-visor',String(clamp((reveal - .21) / .38)))
+    // Align the full image to the poster's screen crop before the handoff.
+    const fit = clamp(reveal / .25)
+    vr.style.setProperty('--fallback-fit',String(fit * fit * (3 - 2 * fit)))
+    vr.style.setProperty('--world',String(1 - clamp((reveal - .31) / .14)))
+    vr.style.setProperty('--fallback-visor',String(clamp((reveal - .25) / .10)))
     vr.style.setProperty('--fallback-scale',String(1 + (1-reveal)**2 * 2.6))
     vr.style.setProperty('--room',String(clamp((reveal - .14) / .58)))
     vr.style.setProperty('--caption',String(clamp((reveal - .73) / .24)))
     vr.style.setProperty('--tab-rise',Math.round(reveal * 5) + 'svh')
-    vr.style.setProperty('--fallback-mask',String(clamp((reveal - .11) / .61)))
     headset?.pose(reveal)
   }
   if (appRect.top<h+50 && appRect.bottom>0) {

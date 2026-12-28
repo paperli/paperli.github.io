@@ -13,7 +13,7 @@ export type Chapter = typeof chapters[number]
 export type SceneState = {chapter: Chapter, principle: number, experience: number}
 export type Target = {surface: Mesh, action: () => void, active?: () => boolean}
 
-export function label(parent: Group, width: number, height: number, x: number, y: number, z: number) {
+export function label(parent: Group, width: number, height: number, x: number, y: number, z: number, font = 'Inter Tight') {
   const canvas = document.createElement('canvas')
   canvas.width = Math.ceil(width * 660)
   canvas.height = Math.ceil(height * 660)
@@ -36,7 +36,7 @@ export function label(parent: Group, width: number, height: number, x: number, y
     paint.fillStyle = color
     paint.textAlign = 'center'
     paint.textBaseline = 'middle'
-    paint.font = `600 ${size}px "Inter Tight", Arial, sans-serif`
+    paint.font = `600 ${size}px "${font}", Arial, sans-serif`
     lines.forEach((line, index) => {
       const offset = index - (lines.length - 1) / 2
       paint.fillText(line, canvas.width / 2, canvas.height / 2 + offset * size * 1.19, canvas.width - 24)
@@ -322,7 +322,10 @@ export function buildChapter(chapter: Chapter, root: Group, state: SceneState, o
     case 'About': {
       room(group, 0xefe6d9, 0xc4b6a2)
       block(group, [3.34, 1.54, .1], [0, 1.74, -3.23], 0xe3d4c2, .06)
-      label(group, 2.8, .35, 0, 2.19, -3.16).write([content.name], 153, '#211b17')
+      const brand = label(group, 2.8, .35, 0, 2.19, -3.16, 'Pixelify Sans')
+      const drawName = () => brand.write([content.name], 153, '#211b17')
+      drawName()
+      if (!document.fonts.check('600 153px "Pixelify Sans"')) void document.fonts.ready.then(drawName)
       const sentences = content.bio.match(/[^.]+\./g)?.map(sentence => sentence.trim()) ?? [content.bio]
       label(group, 2.95, .38, 0, 1.78, -3.16).write(sentences, 56, '#352c26')
       content.contacts.forEach((contact, index) => {

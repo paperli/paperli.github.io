@@ -1,6 +1,6 @@
 import {
-  Color, DirectionalLight, Group, HemisphereLight, ImageLoader, MathUtils, Mesh, MeshBasicMaterial,
-  PerspectiveCamera, PlaneGeometry, PointLight, Scene, SRGBColorSpace, TextureLoader, WebGLRenderer,
+  AdditiveBlending, Color, DirectionalLight, Group, HemisphereLight, ImageLoader, MathUtils, Mesh, MeshBasicMaterial,
+  PerspectiveCamera, PlaneGeometry, PointLight, Scene, ShaderMaterial, SRGBColorSpace, TextureLoader, WebGLRenderer,
 } from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import type content from '../content.json'
@@ -10,6 +10,37 @@ import {block, furniture} from './furniture'
 const tvWidth = 3.6
 const tvHeight = tvWidth * 9 / 16
 const tvCenter = 2.06
+
+// A thin white scan line with a cool halo. The two fainter highlights ride
+// the leading edges as the image opens vertically inside the bezel.
+function powerLight(glass: PlaneGeometry) {
+  const material = new ShaderMaterial({
+    uniforms: {flash: {value: 0}, opening: {value: 0}},
+    transparent: true, depthWrite: false, blending: AdditiveBlending,
+    vertexShader: `
+      varying vec2 vPosition;
+      void main() {
+        vPosition = uv * 2.0 - 1.0;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      varying vec2 vPosition;
+      uniform float flash, opening;
+      void main() {
+        vec2 p = abs(vPosition);
+        float core = exp2(-p.y * 105.0);
+        float glow = exp2(-p.y * 12.0 - p.x * p.x * 2.3);
+        float edge = exp2(-abs(p.y - opening) * 55.0);
+        float spill = exp2(-p.y * 4.5 - p.x * p.x);
+        vec3 light = vec3(1.0) * core + vec3(.62, .91, 1.35) * glow
+                   + vec3(.22, .37, .63) * edge + vec3(.18, .12, .49) * spill;
+        gl_FragColor = vec4(light, flash);
+      }`,
+  })
+  const beam = new Mesh(glass, material)
+  beam.position.z = .002
+  return beam
+}
 
 // Use the display as the reference plane. All furnishings are in the same
 // world space, with the two controllers closest to the seated viewer.
@@ -26,14 +57,15 @@ export async function createLounge(prefix: string, gaming: typeof content.gaming
   group.add(tv)
   block(tv,[tvWidth+.105,tvHeight+.105,.135],[0,0,-.074],0x191528,.044)
   const picture = new Mesh(new PlaneGeometry(tvWidth,tvHeight),new MeshBasicMaterial({map:hub}))
-  tv.add(picture)
+  const beam = powerLight(picture.geometry)
+  tv.add(picture,beam)
   const light = new PointLight(0xff982d,2,3.35)
   light.position.set(0,.45,.02)
   set.lamp.add(light)
   const players = [-1,1].map(side=>player(model.scene,logo,side))
   group.add(...players)
 
-  function assemble(room: number, screen: number, portraitWidth = 0) {
+  function assemble(room: number, screen: number, portraitWidth = 0, flash = 0) {
     const entry = 1 - room
     const compact = portraitWidth > 0
     set.unit.position.y = -.91 * entry
@@ -54,11 +86,14 @@ export async function createLounge(prefix: string, gaming: typeof content.gaming
     set.lampLight.position.x = set.shelf.position.x + set.lamp.position.x * shelfScale
     set.lampLight.position.y = set.shelf.position.y + .45 * shelfScale
     set.lampLight.material.opacity = room * .93
-    set.halo.material.opacity = .09 + .78 * screen
+    set.halo.material.opacity = .09 + .78 * screen + .48 * flash * (1 - screen)
     tv.position.set(0,tvCenter + .44 * entry,-.32 * entry)
     tv.rotation.x = -.21 * entry
     picture.scale.y = .004 + screen * .996
     picture.material.color.setScalar(screen)
+    beam.visible = flash > 0
+    beam.material.uniforms.flash.value = flash
+    beam.material.uniforms.opening.value = picture.scale.y
   }
   assemble(1,1)
   return {group,players,assemble}
@@ -77,7 +112,7 @@ export async function lounge(canvas: HTMLCanvasElement, prefix: string, gaming: 
   rim.position.set(4,3,-2)
   scene.add(group,key,rim,new HemisphereLight(0xfff8f5,0xc28a93,1.62))
 
-  let room = 1, screen = 1, left = 0, right = 0
+  let room = 1, screen = 1, left = 0, right = 0, flash = 0
   function draw() {
     const {clientWidth: w, clientHeight: h} = canvas
     if (!w || !h || renderer.getContext().isContextLost()) return
@@ -95,7 +130,7 @@ export async function lounge(canvas: HTMLCanvasElement, prefix: string, gaming: 
     camera.position.set(0,tvCenter,distance)
     camera.fov = MathUtils.radToDeg(2 * Math.atan(viewHeight / (2 * distance)))
     camera.setViewOffset(w,h,0,h * (.5 - center),w,h)
-    assemble(room,screen,compact ? w : 0)
+    assemble(room,screen,compact ? w : 0,flash)
 
     players.forEach((body,i)=>{
       const side = i * 2 - 1
@@ -132,12 +167,13 @@ export async function lounge(canvas: HTMLCanvasElement, prefix: string, gaming: 
   new ResizeObserver(resize).observe(canvas)
   canvas.addEventListener('webglcontextrestored',resize)
   return {
-    pose(nextRoom: number, nextScreen: number, nextLeft: number, nextRight: number) {
-      if (room===nextRoom && screen===nextScreen && left===nextLeft && right===nextRight) return
+    pose(nextRoom: number, nextScreen: number, nextLeft: number, nextRight: number, nextFlash: number) {
+      if (room===nextRoom && screen===nextScreen && left===nextLeft && right===nextRight && flash===nextFlash) return
       room = nextRoom
       screen = nextScreen
       left = nextLeft
       right = nextRight
+      flash = nextFlash
       draw()
     },
   }

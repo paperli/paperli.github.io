@@ -5,6 +5,12 @@
   font-display: swap;
 }
 @font-face {
+  font-family: "Pixelify Sans";
+  src: url(pixelify-sans.woff2) format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
   font-family: Instrument Serif;
   src: url(serif.woff2) format("woff2");
   font-style: italic;
@@ -56,7 +62,11 @@ header.scrolled::before {opacity:1}
 header.away {opacity:0;pointer-events:none;transform:translateY(56px)}
 .identity {gap:11px;min-height:44px}
 .identity img {width:37px;height:auto;transition:transform .4s var(--ease)}
-.identity strong {font-size:22px;letter-spacing:-.032em;font-weight:650}
+.identity strong,footer h2 {
+  font-family:"Pixelify Sans","Inter Tight",Arial,sans-serif;
+  font-weight:600;letter-spacing:-.025em;white-space:nowrap
+}
+.identity strong {font-size:24px}
 .identity span {color:#686861;font-size:15px;letter-spacing:-.025em;margin-left:5px}
 header nav {gap:clamp(20px,2.45vw,44px)}
 .header-utilities {gap:clamp(18px,2.5vw,36px)}
@@ -79,11 +89,6 @@ header nav {gap:clamp(20px,2.45vw,44px)}
   .header-utilities {gap:8px}
   .xr-enter {width:44px;padding:0}
   .xr-enter span {display:none}
-}
-@media(max-width:365px) {
-  header:has(.xr-enter:not([hidden])) .identity span {display:none}
-  header:has(.xr-enter:not([hidden])) .identity img {display:none}
-  header:has(.xr-enter:not([hidden])) .header-utilities {gap:0}
 }
 .contact,.scroll-link {letter-spacing:-.02em;font-size:15px;min-height:44px}
 .contact {gap:6px}
@@ -199,10 +204,22 @@ h2 {font-size:clamp(48px,5.5vw,112px);font-weight:500;letter-spacing:-.034em;lin
   filter:brightness(var(--room-light,1));
 }
 .room>img:first-child {width:100%;height:100%}
+.hub,.tv-flash {
+  position:absolute;left:27.05%;top:15%;width:44.81%;height:39.75%;
+}
 .hub {
-  position:absolute;left:27.05%;top:15%;width:44.81%;height:39.75%;object-fit:fill;
+  object-fit:fill;
   opacity:var(--tv-light,1);transform:scaleY(var(--tv-height,1));
   box-shadow:0 0 26px #4c3cff54;
+}
+.tv-flash {
+  opacity:var(--tv-flash,0);
+  background:
+    linear-gradient(transparent 48%,white 49.7% 50.3%,transparent 52%),
+    radial-gradient(ellipse 74% 10%,#fff,#80caff9c 42%,transparent),
+    radial-gradient(ellipse 80% 41%,#643affaa,transparent);
+  box-shadow:0 0 36px #745affb0;
+  mix-blend-mode:screen;
 }
 .players {position:absolute;inset:0;pointer-events:none;z-index:1}
 .player {
@@ -237,18 +254,30 @@ h2 {font-size:clamp(48px,5.5vw,112px);font-weight:500;letter-spacing:-.034em;lin
 .two .buzzer {background:linear-gradient(140deg,#ffdf82,#ff7c20 64%,#f44c02);box-shadow:inset 0 2px 2px #fff9,0 4px 0 #c9441b,0 0 0 6px #39187a99,0 6px 0 7px #3b1873,0 13px 20px #2b15579c}
 .buzzer .icon {width:47%;height:47%;stroke-width:2.2}
 .xr {min-height:186svh;position:relative;background:#a3a19e;isolation:isolate}
-.xr-stage {position:sticky;top:0;height:100svh;overflow:clip;isolation:isolate}
+.xr-stage {
+  --visor-width:min(81vw,89.8svh);--visor-top:52%;
+  position:sticky;top:0;height:100svh;overflow:clip;isolation:isolate
+}
 .vr-lab,.vr-world,.headset,#headset {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .vr-lab,.vr-world {object-fit:cover}
 .vr-lab {filter:brightness(.88)}
 .vr-world {
-  z-index:1;opacity:var(--world,0);
-  clip-path:inset(calc(29% * var(--fallback-mask,0)) calc(16% * var(--fallback-mask,0))
-    round calc(12% * var(--fallback-mask,0)));
+  z-index:1;opacity:var(--world,0)
 }
+/* In the poster path, match the lens opening and the two crops used by the 3D visor. */
+.xr-stage:not(:has(.ready)) .vr-world {
+  --fit:var(--fallback-fit,0);--width:calc(var(--visor-width) * var(--fallback-scale,1));
+  inset:auto;left:50%;top:calc(50% + (var(--visor-top) - 50%) * var(--fit));
+  transform:translate(-50%,-50%);
+  width:calc(100% * (1 - var(--fit)) + var(--width) * .906 * var(--fit));
+  height:calc(100% * (1 - var(--fit)) + var(--width) * .393 * var(--fit));
+  object-position:50% calc(50% + var(--offset,24%) * var(--fit));
+  border-radius:calc(9% * var(--fit)) / calc(20% * var(--fit))
+}
+.xr-stage:has(#tab-1[aria-selected="true"]) .vr-world {--offset:2.5%}
 .headset {z-index:2;filter:drop-shadow(0 24px 34px #231e1d3c)}
 #visor {
-  position:absolute;width:min(81%,89.8svh);height:auto;left:50%;top:52%;
+  position:absolute;width:var(--visor-width);height:auto;left:50%;top:var(--visor-top);
   opacity:var(--fallback-visor,1);
   transform:translate(-50%,-50%) scale(var(--fallback-scale,1));
 }
@@ -313,7 +342,7 @@ footer {
   padding:clamp(110px,12vw,240px) var(--gutter);
   display:grid;grid-template-columns:1.18fr 1fr;gap:10vw;align-items:center;
 }
-footer h2 {font-size:clamp(72px,8.5vw,180px);margin:26px 0}
+footer h2 {font-size:min(8.5vw,180px);margin:26px 0}
 footer p {font-size:clamp(18px,1.55vw,32px);line-height:1.45;font-weight:430;letter-spacing:-.025em;max-width:39ch}
 footer .contact {padding:22px 0;font-size:clamp(18px,1.43vw,32px);border-bottom:1px solid #d4d1c9;gap:18px}
 footer .contact .icon {width:1em;height:1em}
@@ -416,7 +445,7 @@ body.links-in-header footer nav:focus-within .contact {opacity:1;transform:none}
   .player.two {right:13%}
   .vr-lab {object-position:93% 50%}
   .xr .tabs {bottom:calc(10% + var(--tab-rise,5svh))}
-  #visor {width:81%}
+  .xr-stage {--visor-width:81vw}
   .tabs button {width:102px}
   .tabs {bottom:10%}
   .mobile {padding:calc(var(--bar) + 26px) 0 72px}
@@ -433,9 +462,24 @@ body.links-in-header footer nav:focus-within .contact {opacity:1;transform:none}
   article {scroll-snap-align:start;flex-basis:min(62vw,39svh);min-width:186px}
   h3 {margin-top:25px}
   footer {padding:90px var(--gutter);display:block}
-  footer h2 {font-size:clamp(68px,16vw,115px);margin:20px 0}
+  footer h2 {font-size:min(17.5vw,115px);margin:20px 0}
   footer nav {margin-top:40px}
   footer .contact {padding:18px 0;gap:11px}
+}
+@media(max-width:399px) {
+  header:has(.xr-enter:not([hidden])) {padding-inline:14px 6px}
+  header:has(.xr-enter:not([hidden])) .header-utilities {gap:0}
+}
+@media(max-width:374px) {
+  header:has(.xr-enter:not([hidden])) .identity {grid-template-columns:auto}
+  header:has(.xr-enter:not([hidden])) .identity img {display:none}
+}
+@media(max-width:319px) {
+  header {padding-inline:10px 6px}
+  .identity {grid-template-columns:auto}
+  .identity img {display:none}
+  header:has(.xr-enter:not([hidden])) {padding-inline:6px}
+  header:has(.xr-enter:not([hidden])) .contact {min-width:36px}
 }
 @media(max-width:360px) {
   .identity strong {font-size:17px}
@@ -487,7 +531,7 @@ body.links-in-header footer nav:focus-within .contact {opacity:1;transform:none}
   .xr .work-copy p {font-size:14px;margin-top:5px}
   .xr .tabs {bottom:5%}
   .xr .tabs button {height:44px}
-  #visor {width:min(76%,72svh);top:55%}
+  .xr-stage {--visor-width:min(76vw,72svh);--visor-top:55%}
   .mobile {padding:calc(var(--bar) + 18px) var(--gutter) 6vw;gap:22px;align-items:center;flex-direction:row-reverse;justify-content:space-between}
   .mobile .work-copy {margin:0;flex:1}
   .mobile h2 {font-size:clamp(30px,5.7vw,54px);max-width:3.7em}
