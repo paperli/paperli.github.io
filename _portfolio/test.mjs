@@ -17,6 +17,15 @@ async function reveal(page,selector) {
   await delay(page)
 }
 const selected = page=>page.locator('#number').textContent()
+async function checkLabelMarks(page,playState) {
+  const marks=page.locator('.label .asterisk[aria-hidden="true"]')
+  const states=await marks.evaluateAll(items=>items.map(el=>{
+    const turn=el.getAnimations().find(a=>a.animationName==='block-turn')
+    return turn ? [turn.playState,turn.effect.getTiming().duration] : null
+  }))
+  const expected=playState ? [playState,6000] : null
+  assert.deepEqual(states,[expected,expected],'Design principle and About me icon motion')
+}
 async function checkScene(page,id,fallback,render3d) {
   if (render3d) await page.waitForSelector('#'+id+'.ready')
   const canvas=page.locator('#'+id)
@@ -189,6 +198,9 @@ const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swi
 try {
   await checkImmersiveEntry(browser)
   const page=await open(browser,{reducedMotion:'reduce'})
+  assert.equal(await page.locator('.label use[href="#i-big-blocks"]').count(),2)
+  assert.equal(await page.locator('#i-big-blocks path').count(),5)
+  await checkLabelMarks(page,null)
   await exercise(page,true)
   console.log('WebGL, navigation, keyboard, tabs, all reels, contact handoff, CV OK')
   await responsive(page)
@@ -201,12 +213,14 @@ try {
   await animated.waitForFunction(()=>document.querySelector('#number').textContent==='02',null,{timeout:15000})
   await animated.click('#motion')
   await delay(animated)
+  await checkLabelMarks(animated,'paused')
   const progress=()=>animated.locator('.pager').evaluate(el=>el.style.getPropertyValue('--time'))
   const paused=await progress()
   await animated.waitForTimeout(400)
   assert.equal(await progress(),paused)
   await animated.click('#motion')
   await delay(animated)
+  await checkLabelMarks(animated,'running')
   assert.notEqual(await progress(),paused)
   console.log('Autoplay, pause and resume OK')
   const stage=animated.locator('.gaming')

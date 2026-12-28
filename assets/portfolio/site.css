@@ -136,7 +136,15 @@ header .cv .icon {width:16px;height:16px}
   gap:11px;text-transform:uppercase;font:550 12px/1.2 "Inter Tight",Arial,sans-serif;letter-spacing:.13em
 }
 #number {font-variant-numeric:tabular-nums;margin-left:-10px}
-.asterisk {color:var(--accent);width:20px;height:20px}
+.asterisk {color:var(--accent);width:20px;height:20px;flex:none}
+@keyframes block-turn {
+  0%,12% {transform:rotate(0)}
+  29%,100% {transform:rotate(1turn)}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .asterisk {animation:block-turn 6s cubic-bezier(.62,.01,.2,1) infinite;transform-origin:center}
+  body:has(#motion.stopped) .asterisk {animation-play-state:paused}
+}
 h1 {display:grid;font-size:min(6.18vw,11svh);line-height:.985;font-weight:500;
   letter-spacing:-.03em;margin-top:clamp(24px,2.25vw,52px)}
 .quote {

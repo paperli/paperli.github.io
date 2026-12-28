@@ -19,7 +19,15 @@ const icons = {
   close:'M6 6l12 12M18 6 6 18',
   mic:'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 10a7 7 0 0 0 14 0M12 17v5M9 22h6',
 }
-const asterisk = `<svg class="asterisk" aria-hidden="true" viewBox="0 0 20 20">${Array.from({length:6},(_,i)=>`<path d="M10 0v20" stroke="currentColor" stroke-width="2.1" transform="rotate(${i*30} 10 10)"/>`).join('')}</svg>`
+// Center one square-ended arm on the vertical axis, then tilt the whole mark.
+const blockArm = 'M7.5 .35H12.5V5.35H11.5V10H8.5V5.35H7.5Z'
+const bigBlocks = `<symbol id="i-big-blocks" viewBox="0 0 20 20">
+    <g fill="currentColor" transform="rotate(9 10 10)">
+      <circle cx="10" cy="10" r="1.25"/>
+      ${Array.from({length:5},(_,i)=>`<path d="${blockArm}" transform="rotate(${i*72} 10 10)"/>`).join('\n      ')}
+    </g>
+  </symbol>`
+const asterisk = `<svg class="asterisk" aria-hidden="true" viewBox="0 0 20 20"><use href="#i-big-blocks"/></svg>`
 const label = text => `<span class="label">${asterisk}${text}</span>`
 const social = footer => contacts.map(({id,href,handle,label})=>{
   const action = id==='cv'?'download="Paper-Lee-CV.pdf"':id==='email'?'':'target="_blank" rel="noopener"'
@@ -57,7 +65,9 @@ const page = `<!DOCTYPE html>
   <script type="module" src="${prefix}app.js"></script>
 </head>
 <body id="top">
-  <svg aria-hidden="true" class="symbols"><defs>${Object.entries(icons).map(([id,d])=>`<symbol viewBox="0 0 24 24" id="i-${id}"><path d="${d}"/></symbol>`).join('')}</defs></svg>
+  <svg aria-hidden="true" class="symbols"><defs>${Object.entries(icons).map(([id,d])=>`<symbol viewBox="0 0 24 24" id="i-${id}"><path d="${d}"/></symbol>`).join('')}
+  ${bigBlocks}
+  </defs></svg>
   <a href="#work" class="skip">Skip to selected work</a>
   <header>
     <a href="#top" class="identity" aria-label="${name}, ${role}, back to top">
