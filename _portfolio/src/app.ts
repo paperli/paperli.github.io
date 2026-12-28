@@ -306,7 +306,7 @@ async function enableImmersiveEntry() {
       const activeSession = session
       await immersive.presentImmersive(activeSession,{
         content,
-        state:{chapter, principle:state.principle, experience:state.experience},
+        state:{experience:state.experience},
         factories:{sculpture:sculptures.createSpatialSculpture,visor:visors.createVisor},
         onContact:id => {
           contactId = id

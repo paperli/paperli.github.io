@@ -76,7 +76,7 @@ function wall(group: Group) {
   group.add(plane)
   const halo = wash(group,[0,2.09,-.47],6.45,4.46,0x805cff,.88,softBox(1.42,87,32))
   const lampLight = wash(group,[2.64,2.46,-.46],2.67,2.67,0xff993c,.84,softBox(1,148,104))
-  return {halo,lampLight}
+  return {halo,lampLight,backdrop:plane}
 }
 
 function stack(group: Group, xyz: XYZ, colors: number[]) {
@@ -169,7 +169,7 @@ function gallery(group: Group, shade: CanvasTexture) {
 }
 
 function loungeSeating(group: Group, shade: CanvasTexture) {
-  block(group,[12,.18,8],[0,-.09,3.44],0x854749)
+  const floor = block(group,[12,.18,8],[0,-.09,3.44],0x854749)
   const rug = new Mesh(new CylinderGeometry(2.44,2.44,.027,64),new MeshStandardMaterial({color:0x915a62}))
   rug.position.set(0,.016,2.64)
   rug.scale.z = .63
@@ -190,7 +190,7 @@ function loungeSeating(group: Group, shade: CanvasTexture) {
     const pillow = block(seating,[.87,.87,.41],[side*1.635,1.038,4.04],side<0?0x8a5cbe:0xffad48,.19)
     pillow.rotation.set(-.18,side * -.4,side * -.32)
   }
-  return {table,seating}
+  return {table,seating,floor}
 }
 
 export function furniture(group: Group) {

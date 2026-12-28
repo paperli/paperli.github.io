@@ -1,19 +1,20 @@
 import {
   CanvasTexture, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  PlaneGeometry, SRGBColorSpace, TextureLoader, VideoTexture,
+  PlaneGeometry, SRGBColorSpace, TextureLoader, VideoTexture, Vector2,
 } from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import type portfolio from '../content.json'
 import type {createVisor} from './headset'
 import type {createSpatialSculpture} from './sculpture'
 
-const assets = '/assets/portfolio/'
-export const chapters = ['Principles', 'Gaming', 'VR', 'Apps', 'About'] as const
-export type Chapter = typeof chapters[number]
-export type SceneState = {chapter: Chapter, principle: number, experience: number}
-export type Target = {surface: Mesh, action: () => void, active?: () => boolean}
+import {galleryMaterials, ink, installRoom, inscription, link, plaque, shadow, type Navigate} from './gallery'
+import {rooms, type Chapter} from './floor-plan'
 
-export function label(parent: Group, width: number, height: number, x: number, y: number, z: number, font = 'Inter Tight') {
+const assets = '/assets/portfolio/'
+export type SceneState = {experience: number}
+export type Target = {surface: Mesh, action: () => void, aim?: Vector2}
+
+function label(parent: Group, width: number, height: number, x: number, y: number, z: number, font = 'Inter Tight') {
   const canvas = document.createElement('canvas')
   const density = 1.5
   const pixelsWide = Math.ceil(width * 660)
@@ -30,20 +31,8 @@ export function label(parent: Group, width: number, height: number, x: number, y
   }))
   surface.position.set(x, y, z)
   parent.add(surface)
-  function write(lines: string[], size: number, color: string, background?: readonly [string, string]) {
+  function write(lines: string[], size: number, color: string) {
     paint.clearRect(0, 0, pixelsWide, pixelsHigh)
-    if (background) {
-      const gradient = paint.createLinearGradient(0, 0, 0, pixelsHigh)
-      gradient.addColorStop(0, background[0])
-      gradient.addColorStop(1, background[1])
-      paint.fillStyle = gradient
-      paint.beginPath()
-      paint.roundRect(2, 2, pixelsWide - 4, pixelsHigh - 4, Math.min(28, pixelsHigh / 3))
-      paint.fill()
-      paint.lineWidth = 2
-      paint.strokeStyle = '#81584578'
-      paint.stroke()
-    }
     paint.fillStyle = color
     paint.textAlign = 'center'
     paint.textBaseline = 'middle'
@@ -57,27 +46,6 @@ export function label(parent: Group, width: number, height: number, x: number, y
   return {surface, write}
 }
 
-export function button(parent: Group, targets: Target[], text: string | (() => string), x: number, y: number, z: number,
-  width: number, action: () => void, active?: () => boolean, height = .147) {
-  const panel = label(parent, width, height, x, y, z)
-  const target = {surface: panel.surface, action, active}
-  targets.push(target)
-  let previous = ''
-  const backgrounds = {
-    idle: ['#fff9f1', '#f1dcc8'],
-    hover: ['#fff2df', '#f4c398'],
-    selected: ['#ffe2c3', '#f2ac81'],
-  } as const
-  return (hovered: Set<Mesh>) => {
-    const style = hovered.has(panel.surface) ? 'hover' : active?.() ? 'selected' : 'idle'
-    const caption = typeof text === 'function' ? text() : text
-    const appearance = style + caption
-    if (appearance === previous) return
-    previous = appearance
-    panel.write([caption], 42, '#35231e', backgrounds[style])
-  }
-}
-
 function block(parent: Group, dimensions: [number, number, number], position: [number, number, number],
   color: number, radius = .025) {
   const mesh = new Mesh(new RoundedBoxGeometry(...dimensions, 2, radius),
@@ -85,19 +53,6 @@ function block(parent: Group, dimensions: [number, number, number], position: [n
   mesh.position.set(...position)
   parent.add(mesh)
   return mesh
-}
-
-function room(parent: Group, wall: number, floor: number) {
-  block(parent, [8, .12, 8], [0, -.06, -1], floor)
-  block(parent, [8, 3.8, .18], [0, 1.9, -5.1], wall)
-  block(parent, [8, .15, 8], [0, 3.79, -1], wall)
-  for (const side of [-1, 1]) {
-    const trim = block(parent, [.038, .025, 5.3], [side * 2.95, 3.70, -2.10], 0xfff1d7)
-    trim.material.emissive.setHex(0xffdfbd)
-    trim.material.emissiveIntensity = .65
-    block(parent, [.075, 3.56, .058], [side * 2.72, 1.8, -4.96], floor)
-    block(parent, [.18, 3.8, 8], [side * 4, 1.9, -1], wall)
-  }
 }
 
 const textureLoader = new TextureLoader()
@@ -160,43 +115,36 @@ function controllerMaterial(accent: string) {
 
 export function buildChapter(chapter: Chapter, root: Group, state: SceneState, onContact: (id: string) => void,
   factories: {sculpture: typeof createSpatialSculpture, visor: typeof createVisor}, reduced: boolean,
-  content: typeof portfolio) {
+  content: typeof portfolio, navigate: Navigate, materials: ReturnType<typeof galleryMaterials>) {
   const group = new Group()
   root.add(group)
   const targets: Target[] = []
-  const controls: ReturnType<typeof button>[] = []
+  const room = installRoom(group,rooms[chapter],materials,targets,navigate,content,onContact,reduced)
+  const controls = room.controls
   let update = (_time: number) => {}
   let stop = () => {}
   let release = () => {}
 
   switch (chapter) {
     case 'Principles': {
-      room(group, 0xeee8dc, 0xc5b8a4)
-      block(group, [1.41, .67, .97], [0, .335, -3.1], 0xe7ddd0, .045)
-      const {fins, update: shape} = factories.sculpture()
-      fins.position.set(0, 1.51, -3.04)
-      group.add(fins)
-      const quote = label(group, 2.35, .56, 0, 2.43, -3.14)
-      let last = -1
-      update = time => {
-        const selected = content.principles[state.principle]
-        if (last !== state.principle) {
-          quote.write([selected.lines.slice(0, 2).join(' '), selected.lines[2]], 75, '#211c1a')
-          last = state.principle
-        }
-        shape(selected.id as Parameters<typeof shape>[0], reduced ? .35 : time * .00048)
-      }
-      const step = (direction: number) => () => {
-        state.principle = (state.principle + direction + content.principles.length) % content.principles.length
-      }
-      controls.push(button(group, targets, 'Previous', -.69, 1.22, -2.12, .53, step(-1)),
-        button(group, targets, 'Next', .69, 1.22, -2.12, .53, step(1)))
+      const sculptures = content.principles.map((principle,i)=>{
+        const x = (i-1)*2.42
+        block(group,[1.53,.78,1.18],[x,.39,-2.8],0xe7ddd0,.04)
+        shadow(group,[x,.008,-2.8],2.4,1.95)
+        shadow(group,[x,.79,-2.8],1.45,.91)
+        const {fins,update:shape} = factories.sculpture()
+        fins.position.set(x,1.63,-2.8)
+        group.add(fins)
+        const quote = label(group,2.28,.77,x,2.92,-3.99)
+        quote.write(principle.lines,121,'#fff6dd')
+        return (time:number) => shape(principle.id as Parameters<typeof shape>[0],reduced ? .35 : time*.00048)
+      })
+      update = time=>sculptures.forEach(animate=>animate(time))
       break
     }
     case 'Gaming': {
       const preview = new Group()
       group.add(preview)
-      room(preview, 0x392a40, 0x6d4b44)
       block(preview, [2.9, .045, 2.5], [0, .023, -2.3], 0x9b6752, .02)
       block(preview, [2.72, .58, .59], [0, .39, -3.91], 0x52322b)
       for (const x of [-.9, 0, .9]) block(preview, [.875, .44, .03], [x, .4, -3.604], 0x644136)
@@ -221,39 +169,31 @@ export function buildChapter(chapter: Chapter, root: Group, state: SceneState, o
       release = () => { closed = true }
       void import('./lounge').then(async ({createLounge}) => {
         if (closed) return
-        const {group: lounge, players, table} = await createLounge(assets, content.gaming)
+        const {group: lounge, players, table, backdrop, floor} = await createLounge(assets, content.gaming)
         // No GPU resources have been uploaded until the first render. The
         // session's normal scene traversal disposes both groups once attached.
         if (closed) return
-        lounge.scale.setScalar(1.06)
-        lounge.position.z = -5.04
-        // Keep the table's front edge behind the Exit VR button.
+        lounge.scale.setScalar(.88)
+        lounge.position.z = -3.68
+        // The shared gallery now supplies the floor and walls around the set.
+        floor.visible = false
+        backdrop.scale.set(.89,.47,1)
         table.position.z -= .8
-        // Close the sides, ceiling and rear beyond the flat page's field of view.
-        for (const side of [-1, 1]) {
-          block(lounge, [.14, 4.5, 8.2], [side * 6.04, 2.2, 3.44], 0x392a45)
-          const strip = block(lounge, [.04, .025, 7.8], [side * 4.64, 4.33, 3.45], 0xffe3cf)
-          strip.material.emissive.setHex(0xffc9ae)
-          const sconce = block(lounge, [.095, .85, .065], [side * 1.92, 2.05, 7.38], 0xffbb88)
-          sconce.material.emissive.setHex(0xff9752)
-        }
-        block(lounge, [12, .14, 8.1], [0, 4.43, 3.44], 0x281b35)
-        block(lounge, [12, 4.5, .14], [0, 2.2, 7.48], 0x322039)
-        // Both hands sit beside the table and behind the navigation at z = -2.
         players.forEach((player, i) => {
           const side = i * 2 - 1
-          player.position.set(side * 1.67, 1.58, 2.15)
+          player.position.set(side * 1.63, 1.9, 1.92)
           player.rotation.set(-.07, -side * .52, -side * .15)
         })
-        credit.surface.position.set(0, 3.56, -5.02)
-        credit.surface.scale.setScalar(1.45)
+        credit.surface.position.set(0,3.09,-3.67)
+        credit.surface.scale.setScalar(1.36)
         group.add(lounge)
         preview.visible = false
       }).catch(error => console.warn('Using the immersive gaming preview', error))
       break
     }
     case 'VR': {
-      room(group, 0xa8a6ab, 0x686870)
+      shadow(group,[0,.008,-3.49],5.45,2.16)
+      shadow(group,[0,.863,-3.45],2.47,.91)
       block(group, [3.8, .095, .91], [0, .81, -3.49], 0xc7c5c8)
       for (const side of [-1, 1]) block(group, [.23, .78, .68], [side * 1.46, .39, -3.49], 0x797782)
       const visor = factories.visor()
@@ -275,21 +215,23 @@ export function buildChapter(chapter: Chapter, root: Group, state: SceneState, o
         last = state.experience
         visor.display.material = maps[last]
         const experience = content.xr.experiences[last]
-        heading.write([`${experience.title} · ${experience.credit}`], 74, '#181820')
+        heading.write([`${experience.title} · ${experience.credit}`], 74, '#fff3dc')
       }
       release = () => {
         originalMaterial.dispose()
         maps.forEach(material => { material.map?.dispose(); material.dispose() })
       }
       content.xr.experiences.forEach((item, i) => {
-        controls.push(button(group, targets, item.label, (i - .5) * .64, 1.23, -2.12, .57,
-          () => { state.experience = i }, () => state.experience === i))
+        const x = (i-.5)*.85
+        plaque(group,[.8,.29,.07],[x,.835,-3.012])
+        const plate = inscription(group,[x,.835,-2.97],.76,.26,item.label,96,ink)
+        controls.push(link(plate,targets,()=>{ state.experience = i },()=>state.experience === i))
       })
       break
     }
     case 'Apps': {
-      room(group, 0xe4c9b8, 0xc1a899)
-      block(group, [3.08, .49, .93], [0, .245, -3.28], 0xe3b99e, .06)
+      shadow(group,[0,.008,-3.2],5.1,2.14)
+      block(group, [3.08, .89, .93], [0, .445, -3.2], 0xe3b99e, .06)
       const video = document.createElement('video')
       video.playsInline = true
       video.muted = true
@@ -332,28 +274,26 @@ export function buildChapter(chapter: Chapter, root: Group, state: SceneState, o
           })
         }
         targets.push({surface: screen, action: toggle})
-        const caption = () => active === i ? 'Pause ' + project.name : '▶  ' + project.name
-        controls.push(button(group, targets, caption, x, .99, -2.69, .71, toggle, () => active === i))
-      })
-      break
-    }
-    case 'About': {
-      room(group, 0xefe6d9, 0xc4b6a2)
-      block(group, [3.34, 1.54, .1], [0, 1.74, -3.23], 0xe3d4c2, .06)
-      const brand = label(group, 2.8, .35, 0, 2.19, -3.16, 'Pixelify Sans')
-      const drawName = () => brand.write([content.name], 153, '#211b17')
-      drawName()
-      if (!document.fonts.check('600 153px "Pixelify Sans"')) void document.fonts.ready.then(drawName)
-      const sentences = content.bio.match(/[^.]+\./g)?.map(sentence => sentence.trim()) ?? [content.bio]
-      label(group, 2.95, .38, 0, 1.78, -3.16).write(sentences, 56, '#352c26')
-      content.contacts.forEach((contact, index) => {
-        const x = index % 2 ? .47 : -.47
-        const y = index < 2 ? 1.44 : 1.24
-        const name = contact.id === 'email' ? contact.handle : `${contact.label} · ${contact.handle}`
-        controls.push(button(group, targets, name, x, y, -2.42, .88, () => onContact(contact.id)))
+        block(group,[.09,.35,.09],[x,1,-2.9],0xb6825c)
+        shadow(group,[x,.896,-2.96],.51,.36)
+        plaque(group,[.78,.29,.04],[x,.692,-2.728])
+        const title = inscription(group,[x+.082,.692,-2.7],.575,.27,project.name,89,ink)
+        const play = inscription(group,[x-.276,.692,-2.696],.17,.17,'▶',66,ink)
+        const pause = inscription(group,[x-.276,.692,-2.696],.17,.17,'Ⅱ',68,0xa9310a)
+        targets.push({surface:play,action:toggle})
+        const paint = link(title,targets,toggle,()=>active === i)
+        controls.push((hover,time,dt)=>{
+          play.visible = active !== i
+          pause.visible = !play.visible
+          if (hover.has(screen) || hover.has(play)) hover.add(title)
+          paint(hover,time,dt)
+        })
       })
       break
     }
   }
-  return {group, targets, controls, update, stop, release}
+  return {group, targets, controls, blockers:room.blockers, locate:room.locate, update, stop, release() {
+    release()
+    room.release()
+  }}
 }

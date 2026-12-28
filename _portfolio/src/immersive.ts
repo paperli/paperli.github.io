@@ -1,9 +1,13 @@
 import {
   AmbientLight, BufferGeometry, Color, DirectionalLight, Group, HemisphereLight, Line, Material, Texture,
-  LineBasicMaterial, Matrix4, Mesh, Object3D, PerspectiveCamera, Raycaster, Scene,
-  Vector3, WebGLRenderer,
+  Mesh, PerspectiveCamera, Raycaster, Scene, Vector3,
+  WebGLRenderer,
 } from 'three'
-import {buildChapter, button, chapters, type Chapter, type SceneState, type Target} from './immersive-scenes'
+import {createHands} from './lamp'
+import {createLocomotion} from './locomotion'
+import {galleryMaterials, type Destination} from './gallery'
+import {bounds, roomAt, rooms, sweep, tour, visibleRooms} from './floor-plan'
+import {buildChapter, type SceneState, type Target} from './immersive-scenes'
 
 type Factories = Parameters<typeof buildChapter>[4]
 type EntryOptions = {
@@ -55,71 +59,60 @@ export async function presentImmersive(session: XRSession, options: EntryOptions
   rim.position.set(4, 3, -3)
   scene.add(key, rim, new HemisphereLight(0xfff7ea, 0x7c6575, 1.6), new AmbientLight(0xffffff, .28))
 
-  const library = new Map<Chapter, ReturnType<typeof buildChapter>>()
-  const navigation: Target[] = []
-  const state = options.state
+  const materials = galleryMaterials()
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-  let current: ReturnType<typeof buildChapter>
-
-  function show(chapter: Chapter) {
-    if (current) {
-      current.stop()
-      current.group.visible = false
-    }
-    state.chapter = chapter
-    let next = library.get(chapter)
-    if (!next) {
-      next = buildChapter(chapter, stage, state, options.onContact, options.factories, reduced, options.content)
-      library.set(chapter, next)
-    }
-    current = next
-    current.group.visible = true
+  const movement = createLocomotion(renderer.xr, reduced, sweep)
+  movement.rig.add(camera)
+  scene.add(movement.rig)
+  let previousTime = 0
+  let current = rooms.Gallery
+  let ending = false
+  function exit() {
+    ending = true
+    void session.end().catch(()=>{ ending = false })
+  }
+  function navigate(destination: Destination) {
+    const room = rooms[destination]
+    movement.reset(bounds,room.yaw,room)
   }
 
-  const z = -2
-  // Keep the navigation below the project labels, which sit farther away.
-  const navPaint = chapters.map((chapter, i) =>
-    button(stage, navigation, chapter, (i - 2) * .406, .70, z, .374,
-      () => show(chapter), () => state.chapter === chapter))
-  const leave = () => { void session.end().catch(() => {}) }
-  navPaint.push(button(stage, navigation, 'Exit VR', 0, .485, z, .44, leave))
+  const library = new Map(tour.map(id => [id,buildChapter(id,stage,options.state,options.onContact,
+    options.factories,reduced,options.content,navigate,materials)]))
+  const targets = new Map<Mesh, Target>()
+  const surfaces: Mesh[] = []
+  for (const room of library.values()) {
+    surfaces.push(...room.blockers)
+    for (const target of room.targets) {
+      surfaces.push(target.surface)
+      targets.set(target.surface,target)
+    }
+  }
   const ray = new Raycaster()
-  const orientation = new Matrix4()
+  ray.far = 7
   const hover = new Set<Mesh>()
-  function targetFromRay(controller: Object3D) {
-    controller.updateWorldMatrix(true, false)
-    orientation.extractRotation(controller.matrixWorld)
-    ray.ray.origin.setFromMatrixPosition(controller.matrixWorld)
-    ray.ray.direction.set(0, 0, -1).applyMatrix4(orientation)
-    const targets = [...navigation, ...current.targets]
-    const [hit] = ray.intersectObjects(targets.map(target => target.surface), false)
-    const target = targets.find(item => item.surface === hit?.object)
-    return {target, distance: hit?.distance ?? 3.1}
-  }
-  const controllers = [0, 1].map(index => {
-    const controller = renderer.xr.getController(index)
-    const line = new Line(new BufferGeometry().setFromPoints([new Vector3(), new Vector3(0, 0, -1)]),
-      new LineBasicMaterial({color: 0xffded2, transparent: true, opacity: .8}))
-    line.visible = false
-    controller.add(line)
-    scene.add(controller)
-    let connected = false
-    controller.addEventListener('connected', () => { connected = true })
-    controller.addEventListener('disconnected', () => { connected = false; line.visible = false })
-    controller.addEventListener('select', () => {
-      if (connected && current) targetFromRay(controller).target?.action()
-    })
-    return () => {
-      line.visible = connected && controller.visible
-      if (!line.visible) return
-      const {target, distance} = targetFromRay(controller)
-      line.scale.z = distance
-      if (target) hover.add(target.surface)
-    }
+  const hands = createHands(renderer.xr,movement.rig,camera,()=>{
+    if (!ending && !movement.pulling && session.visibilityState==='visible') point(true)
   })
+  function point(select:boolean) {
+    if (!hands.aim(ray)) return
+    const panel = hands.pointWrist(ray)
+    if (panel) {
+      hands.update(panel.distance,panel.exit,true)
+      if (select && panel.exit) exit()
+      return
+    }
+    const [hit] = ray.intersectObjects(surfaces,false)
+    const target = hit && targets.get(hit.object as Mesh)
+    hands.update(hit?.distance ?? ray.far,!!target)
+    if (!target) return
+    if (target.aim && hit.uv) target.aim.copy(hit.uv)
+    hover.add(target.surface)
+    if (select) target.action()
+  }
 
   function visibilityChanged() {
-    if (session.visibilityState !== 'visible') current?.stop()
+    movement.suspend()
+    if (session.visibilityState !== 'visible') library.forEach(room=>room.stop())
   }
 
   let disposed = false
@@ -129,7 +122,9 @@ export async function presentImmersive(session: XRSession, options: EntryOptions
     session.removeEventListener('visibilitychange', visibilityChanged)
     renderer.setAnimationLoop(null)
     library.forEach(chapter => chapter.stop())
+    movement.dispose()
     releaseScene(scene)
+    materials.release()
     library.forEach(chapter => chapter.release())
     renderer.dispose()
     canvas.remove()
@@ -139,17 +134,34 @@ export async function presentImmersive(session: XRSession, options: EntryOptions
     const hasFloor = await session.requestReferenceSpace('local-floor').then(() => true, () => false)
     renderer.xr.setReferenceSpaceType(hasFloor ? 'local-floor' : 'local')
     if (!hasFloor) stage.position.y = -1.57
-    show(state.chapter)
+    movement.bindWorld(stage)
+    navigate('Gallery')
     await renderer.xr.setSession(session)
     session.addEventListener('end', dispose, {once: true})
     session.addEventListener('visibilitychange', visibilityChanged)
-    renderer.setAnimationLoop(time => {
+    const forward = new Vector3()
+    renderer.setAnimationLoop((time, frame) => {
+      if (!frame || disposed) return
+      const dt = Math.max(0,Math.min(.1,(time-previousTime)/1000))
+      previousTime = time
+      movement.update(time,frame)
       stage.updateMatrixWorld(true)
       hover.clear()
-      controllers.forEach(update => update())
-      current.update(time)
-      current.controls.forEach(paint => paint(hover))
-      navPaint.forEach(paint => paint(hover))
+      point(false)
+      const room = roomAt(movement.head)
+      if (room !== current) {
+        library.get(current.id)!.stop()
+        current = room
+      }
+      camera.getWorldDirection(forward)
+      const visible = visibleRooms(room,movement.head,forward,movement.pulling)
+      for (const [id,exhibit] of library) {
+        exhibit.group.visible = visible.has(id)
+        if (!exhibit.group.visible) continue
+        exhibit.update(time)
+        exhibit.locate(movement.head,forward)
+        for (const paint of exhibit.controls) paint(hover,time,dt)
+      }
       renderer.render(scene, camera)
     })
   } catch (error) {
