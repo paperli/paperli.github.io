@@ -131,34 +131,62 @@ canvas.ready {opacity:1}
 #motion.stopped .icon {fill:currentColor}
 
 /* Full-width work scenes */
-.gaming,.mobile {position:relative;isolation:isolate;overflow:clip}
-.gaming {scroll-margin-top:calc(var(--bar) * .2)}
+.game-stage,.mobile {position:relative;isolation:isolate;overflow:clip}
+.gaming {
+  --game-height:max(54vw, min(100svh,68vw));
+  --assembly-scroll:48svh;
+  position:relative;
+  height:calc(var(--game-height) + var(--assembly-scroll));
+  scroll-margin-top:calc(var(--bar) * .2);
+  background:#1c101b;color:white;
+}
+.game-stage {
+  position:sticky;
+  top:min(0px,100svh - var(--game-height));
+  height:var(--game-height);
+}
+@media(prefers-reduced-motion:reduce) {
+  .gaming {--assembly-scroll:0px}
+  .game-stage {position:relative;top:auto}
+}
 .work-copy {position:absolute;top:calc(var(--bar) + 3vw);left:var(--gutter);z-index:2}
 h2 {font-size:clamp(48px,5.5vw,112px);font-weight:500;letter-spacing:-.034em;line-height:1}
 .work-copy p {font-size:clamp(16px,1.4vw,22px);letter-spacing:-.025em;margin-top:12px}
 .case {gap:.45em;width:fit-content}
 .case .icon {width:.73em;height:.73em}
-.gaming {height:max(54vw, min(100svh,68vw));background:#1c101b;color:white}
 .gaming .work-copy {top:auto;bottom:8%;left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap}
-.gaming::after {
+.game-stage::after {
   content:"";position:absolute;inset:55% 0 0;z-index:0;
   background:linear-gradient(transparent,#1a0b0b8c 63%,#160a09c7)
 }
 .gaming .work-copy p {color:#f6e6de}
 .room {
   position:absolute;left:50%;top:51.3%;width:max(103%,min(180svh,123vw));
-  aspect-ratio:1672/941;transform:translate(-50%,-50%) scale(var(--push,1.025));
+  aspect-ratio:1672/941;
+  transform:translate(-50%,-50%) scale(var(--room-scale,1.037));
+  filter:brightness(var(--room-light,1));
 }
 .room>img:first-child {width:100%;height:100%}
-.hub {position:absolute;left:27.05%;top:15%;width:44.81%;height:39.75%;object-fit:fill;box-shadow:0 0 26px #4c3cff54}
+.hub {
+  position:absolute;left:27.05%;top:15%;width:44.81%;height:39.75%;object-fit:fill;
+  opacity:var(--tv-light,1);transform:scaleY(var(--tv-height,1));
+  box-shadow:0 0 26px #4c3cff54;
+}
 .players {position:absolute;inset:0;pointer-events:none;z-index:1}
 .player {
-  --sign:1;position:absolute;left:13.5%;bottom:-5.5%;width:18.5%;
+  --entry:var(--player-one,0);--side:-1;--rest-turn:-12deg;--rest-yaw:12deg;
+  position:absolute;left:13.5%;bottom:-5.5%;width:18.5%;
   transform-origin:center bottom;
-  transform:translateY(var(--lift,0)) rotate(calc(-12deg * var(--sign))) rotateY(calc(12deg * var(--sign)));
+  opacity:calc(1 - var(--entry) * .82);
+  transform:translate(calc(var(--entry) * var(--side) * 104%),calc(var(--entry) * 45%))
+    perspective(850px) rotate(calc(var(--rest-turn) + var(--entry) * var(--side) * 19deg))
+    rotateY(calc(var(--rest-yaw) - var(--entry) * var(--side) * 28deg));
   filter:drop-shadow(0 22px 24px #190e2066);
 }
-.player.two {--sign:-1;left:auto;right:13.5%;transform:translateY(var(--second,0)) rotate(10deg) rotateY(-14deg)}
+.player.two {
+  --entry:var(--player-two,0);--side:1;--rest-turn:10deg;--rest-yaw:-14deg;
+  left:auto;right:13.5%;
+}
 .player>img {width:100%;height:auto}
 .two>img {transform:scaleX(-1)}
 .controller {
@@ -291,7 +319,7 @@ body.links-in-header footer nav:focus-within .contact {opacity:1;transform:none}
   .hero {height:clamp(620px,90svh,88vw)}
   .work-copy {top:calc(var(--bar) + 16px)}
   .xr .work-copy {top:calc(var(--bar) + 10px)}
-  .gaming {height:70vw}
+  .gaming {--game-height:70vw}
   .room {width:128%;top:48.8%}
   .player {width:19.5%;left:7.5%;bottom:-3%}
   .player.two {right:7.5%}
@@ -336,7 +364,7 @@ body.links-in-header footer nav:focus-within .contact {opacity:1;transform:none}
   .pager .arrow:last-child {margin-left:3px}
   .dot {width:28px}
   #motion {margin-right:-5px}
-  .gaming {height:calc(246px + 110vw + max(0px, (100vw - 450px) * .08));background:#190e1b}
+  .gaming {--game-height:calc(246px + 110vw + max(0px, (100vw - 450px) * .08));background:#190e1b}
   .gaming .work-copy,.xr .work-copy {top:calc(var(--bar) + 26px);left:var(--gutter);bottom:auto;transform:none;text-align:left}
   h2 {font-size:clamp(44px,10vw,72px)}
   .work-copy p {margin-top:8px}

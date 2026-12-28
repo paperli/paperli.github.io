@@ -87,12 +87,14 @@ const page = `<!DOCTYPE html>
     </section>
 
     <section id="work" class="gaming" aria-label="${gaming.title}">
-      <div class="room" role="img" aria-label="${gaming.alt}">
-        <img src="${prefix}${gaming.background}" alt="" width="1672" height="941">
-        <img class="hub" loading="lazy" src="${prefix}${gaming.screen}" alt="">
+      <div class="game-stage">
+        <div class="room" role="img" aria-label="${gaming.alt}">
+          <img src="${prefix}${gaming.background}" alt="" width="1672" height="941">
+          <img class="hub" loading="lazy" src="${prefix}${gaming.screen}" alt="">
+        </div>
+        <div class="work-copy"><h2>${gaming.title}</h2><p>${gaming.credit}</p></div>
+        <div class="players" aria-hidden="true">${player('one')}${player('two')}</div>
       </div>
-      <div class="work-copy"><h2>${gaming.title}</h2><p>${gaming.credit}</p></div>
-      <div class="players" aria-hidden="true">${player('one')}${player('two')}</div>
     </section>
 
     <section class="xr" aria-label="${xr.title}">

@@ -7,6 +7,7 @@ const motion = matchMedia('(prefers-reduced-motion: reduce)')
 const narrow = matchMedia('(max-width: 759px)')
 const hero = one('.hero')
 const gaming = one('.gaming')
+const gameStage = one('.game-stage')
 const vr = one('.xr')
 const header = one('header')
 const contacts = one('footer nav')
@@ -170,7 +171,6 @@ function layout(){
   const contactRect = contacts.getBoundingClientRect()
   const end = contactRect.top < innerHeight - Math.min(120,contactRect.height*.5)
   const h = innerHeight
-  const progress = (rect:DOMRect)=>clamp((h-rect.top)/(h+rect.height))
   header.classList.toggle('scrolled',scrollY>35)
   if (!header.contains(document.activeElement) || !document.activeElement?.matches(':focus-visible')) {
     header.classList.toggle('away',end)
@@ -178,10 +178,23 @@ function layout(){
     document.body.classList.toggle('links-in-header',!end)
   }
   if (gameRect.top<h && gameRect.bottom>0) {
-    const p = motion.matches ? 0.5 : progress(gameRect)
-    gaming.style.setProperty('--push',String(1+.072*p))
-    gaming.style.setProperty('--lift',(1-ease(p*2.35))*72+'%')
-    gaming.style.setProperty('--second',(1-ease((p-.08)*2.33))*76+'%')
+    const stageHeight = gameStage.offsetHeight
+    const stickyTop = Math.min(0, h - stageHeight)
+    const start = h * .44
+    const finish = stickyTop - (gameRect.height - stageHeight) * .83
+    const progress = motion.matches ? 1 : clamp((start - gameRect.top) / (start - finish))
+    const settle = (start: number, end: number) => {
+      const t = clamp((progress - start) / (end - start))
+      return t * t * (3 - 2 * t)
+    }
+    const room = settle(0, .6)
+    const screen = settle(.30, .67)
+    gaming.style.setProperty('--room-scale', String(1.09 - room * .053))
+    gaming.style.setProperty('--room-light', String(.59 + room * .41))
+    gaming.style.setProperty('--tv-height', String(.025 + screen * .975))
+    gaming.style.setProperty('--tv-light', String(screen))
+    gaming.style.setProperty('--player-one', String(1 - settle(.33, .84)))
+    gaming.style.setProperty('--player-two', String(1 - settle(.46, 1)))
   }
   if (xrRect.top<h && xrRect.bottom>0) {
     const distance = clamp(-xrRect.top / (h * .76))
