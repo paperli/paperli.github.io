@@ -42,7 +42,8 @@ export async function presentImmersive(session: XRSession, options: EntryOptions
     throw error
   }
   renderer.xr.enabled = true
-  renderer.xr.setFramebufferScaleFactor(.86)
+  renderer.xr.setFramebufferScaleFactor(1.12)
+  renderer.xr.setFoveation(.35)
   const scene = new Scene()
   scene.background = new Color(0x514b4d)
   const camera = new PerspectiveCamera(65, 1, .07, 36)
@@ -76,11 +77,12 @@ export async function presentImmersive(session: XRSession, options: EntryOptions
   }
 
   const z = -2
+  // Keep the navigation below the project labels, which sit farther away.
   const navPaint = chapters.map((chapter, i) =>
-    button(stage, navigation, chapter, (i - 2) * .406, .99, z, .374,
+    button(stage, navigation, chapter, (i - 2) * .406, .70, z, .374,
       () => show(chapter), () => state.chapter === chapter))
   const leave = () => { void session.end().catch(() => {}) }
-  navPaint.push(button(stage, navigation, 'Exit VR', 0, .772, z, .44, leave))
+  navPaint.push(button(stage, navigation, 'Exit VR', 0, .485, z, .44, leave))
   const ray = new Raycaster()
   const orientation = new Matrix4()
   const hover = new Set<Mesh>()

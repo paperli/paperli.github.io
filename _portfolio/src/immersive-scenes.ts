@@ -15,23 +15,34 @@ export type Target = {surface: Mesh, action: () => void, active?: () => boolean}
 
 export function label(parent: Group, width: number, height: number, x: number, y: number, z: number, font = 'Inter Tight') {
   const canvas = document.createElement('canvas')
-  canvas.width = Math.ceil(width * 660)
-  canvas.height = Math.ceil(height * 660)
+  const density = 1.5
+  const pixelsWide = Math.ceil(width * 660)
+  const pixelsHigh = Math.ceil(height * 660)
+  canvas.width = Math.ceil(pixelsWide * density)
+  canvas.height = Math.ceil(pixelsHigh * density)
   const paint = canvas.getContext('2d')!
+  paint.scale(density, density)
   const texture = new CanvasTexture(canvas)
   texture.colorSpace = SRGBColorSpace
+  texture.anisotropy = 4
   const surface = new Mesh(new PlaneGeometry(width, height), new MeshBasicMaterial({
     map: texture, transparent: true, toneMapped: false, depthWrite: false,
   }))
   surface.position.set(x, y, z)
   parent.add(surface)
-  function write(lines: string[], size: number, color: string, background?: string) {
-    paint.clearRect(0, 0, canvas.width, canvas.height)
+  function write(lines: string[], size: number, color: string, background?: readonly [string, string]) {
+    paint.clearRect(0, 0, pixelsWide, pixelsHigh)
     if (background) {
-      paint.fillStyle = background
+      const gradient = paint.createLinearGradient(0, 0, 0, pixelsHigh)
+      gradient.addColorStop(0, background[0])
+      gradient.addColorStop(1, background[1])
+      paint.fillStyle = gradient
       paint.beginPath()
-      paint.roundRect(2, 2, canvas.width - 4, canvas.height - 4, Math.min(28, canvas.height / 3))
+      paint.roundRect(2, 2, pixelsWide - 4, pixelsHigh - 4, Math.min(28, pixelsHigh / 3))
       paint.fill()
+      paint.lineWidth = 2
+      paint.strokeStyle = '#81584578'
+      paint.stroke()
     }
     paint.fillStyle = color
     paint.textAlign = 'center'
@@ -39,7 +50,7 @@ export function label(parent: Group, width: number, height: number, x: number, y
     paint.font = `600 ${size}px "${font}", Arial, sans-serif`
     lines.forEach((line, index) => {
       const offset = index - (lines.length - 1) / 2
-      paint.fillText(line, canvas.width / 2, canvas.height / 2 + offset * size * 1.19, canvas.width - 24)
+      paint.fillText(line, pixelsWide / 2, pixelsHigh / 2 + offset * size * 1.19, pixelsWide - 24)
     })
     texture.needsUpdate = true
   }
@@ -52,13 +63,18 @@ export function button(parent: Group, targets: Target[], text: string | (() => s
   const target = {surface: panel.surface, action, active}
   targets.push(target)
   let previous = ''
+  const backgrounds = {
+    idle: ['#fff9f1', '#f1dcc8'],
+    hover: ['#fff2df', '#f4c398'],
+    selected: ['#ffe2c3', '#f2ac81'],
+  } as const
   return (hovered: Set<Mesh>) => {
-    const color = hovered.has(panel.surface) ? '#4b586e' : active?.() ? '#ad3410' : '#252329'
+    const style = hovered.has(panel.surface) ? 'hover' : active?.() ? 'selected' : 'idle'
     const caption = typeof text === 'function' ? text() : text
-    const appearance = color + caption
+    const appearance = style + caption
     if (appearance === previous) return
     previous = appearance
-    panel.write([caption], 39, '#ffffff', color)
+    panel.write([caption], 42, '#35231e', backgrounds[style])
   }
 }
 
@@ -205,12 +221,14 @@ export function buildChapter(chapter: Chapter, root: Group, state: SceneState, o
       release = () => { closed = true }
       void import('./lounge').then(async ({createLounge}) => {
         if (closed) return
-        const {group: lounge, players} = await createLounge(assets, content.gaming)
+        const {group: lounge, players, table} = await createLounge(assets, content.gaming)
         // No GPU resources have been uploaded until the first render. The
         // session's normal scene traversal disposes both groups once attached.
         if (closed) return
         lounge.scale.setScalar(1.06)
         lounge.position.z = -5.04
+        // Keep the table's front edge behind the Exit VR button.
+        table.position.z -= .8
         // Close the sides, ceiling and rear beyond the flat page's field of view.
         for (const side of [-1, 1]) {
           block(lounge, [.14, 4.5, 8.2], [side * 6.04, 2.2, 3.44], 0x392a45)

@@ -96,7 +96,7 @@ export async function createLounge(prefix: string, gaming: typeof content.gaming
     beam.material.uniforms.opening.value = picture.scale.y
   }
   assemble(1,1)
-  return {group,players,assemble}
+  return {group,players,table:set.table,assemble}
 }
 
 export async function lounge(canvas: HTMLCanvasElement, prefix: string, gaming: typeof content.gaming) {
