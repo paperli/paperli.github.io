@@ -1,5 +1,5 @@
 import {
-  CanvasTexture, Mesh, PlaneGeometry, ShaderMaterial, Vector4,
+  CanvasTexture, Color, Mesh, NoColorSpace, PlaneGeometry, ShaderMaterial, Vector4,
   type Group, type Raycaster,
 } from 'three'
 import {halfAngle, lens} from './lamp'
@@ -81,22 +81,27 @@ export function createGold() {
     wall.add(band)
   }
 
-  // Print only the gold, legend and locator directly over the lit wall.
-  // The soft fringe in the mask reflects the beam only when illuminated.
-  function plan(mask:CanvasTexture) {
+  // Red marks gold lettering or linework. The map also uses green and blue
+  // for its legend and locator. Only the gold and its fringe catch the light.
+  function decal(mask:CanvasTexture, color:number, frequency:number) {
+    mask.colorSpace = NoColorSpace
+    mask.premultiplyAlpha = true
     return new ShaderMaterial({
-      uniforms:{...uniforms,mask:{value:mask}},vertexShader,toneMapped:false,
+      uniforms:{...uniforms,mask:{value:mask},inkColor:{value:new Color(color)},frequency:{value:frequency}},
+      vertexShader,toneMapped:false,
       transparent:true,depthWrite:false,
       fragmentShader:glint+`
         uniform sampler2D mask;
+        uniform vec3 inkColor;
+        uniform float frequency;
         void main() {
           vec4 m = texture2D(mask,coords);
           if (m.a == 0.) discard;
-          float brightness = shine(36.);
+          float brightness = shine(frequency);
           float ink = m.r + m.g + m.b;
           float glow = max(0., m.a - ink) * min(brightness, 1.);
           float alpha = min(1., ink + glow);
-          vec3 color = gild(vec3(.76,.445,.15),brightness) * m.r
+          vec3 color = gild(inkColor,brightness) * m.r
                      + vec3(1.,.888,.68) * m.g + vec3(1.,.1,.052) * m.b
                      + vec3(.92,.405,.073) * glow;
           gl_FragColor = vec4(color / max(alpha,.0001),alpha);
@@ -104,5 +109,5 @@ export function createGold() {
         }`,
     })
   }
-  return {update,trim,metal,plan}
+  return {update,trim,metal,decal}
 }

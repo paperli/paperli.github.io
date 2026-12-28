@@ -6,7 +6,7 @@ import {
 // The printed linework doubles as a flow map for the lamp shader.
 const editions = {
   Gallery: ['Entry', '#91b7dc', '#192738', '#fff4df', 0x9fe9ff],
-  Principles: ['Principles', '#f76736', '#34182d', '#fff1c7', 0xff7238],
+  Principles: ['Principles', '#77bb41', '#172d21', '#f0ffd3', 0xbaff62],
   Gaming: ['TV × Mobile', '#a7a0ff', '#251949', '#ffea94', 0xc17aff],
   VR: ['Virtual reality', '#56ccc0', '#072e41', '#e4ffa8', 0x4dfff1],
   Apps: ['Mobile apps', '#ffcf4d', '#392038', '#f74b3e', 0xffcb39],

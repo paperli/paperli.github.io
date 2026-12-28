@@ -250,21 +250,51 @@ document.addEventListener('visibilitychange',()=>{
 })
 new IntersectionObserver(([entry])=>{heroVisible=entry.isIntersecting;updateMotion()}).observe(hero)
 
-async function enableImmersiveEntry() {
+function setupImmersiveEntry() {
   const xrSystem = navigator.xr
-  if (!isSecureContext || window.top !== window || !xrSystem) return
-  if (!await xrSystem.isSessionSupported('immersive-vr').catch(() => false)) return
+  const hint = one('.xr-hint')
+  const entry = one<HTMLButtonElement>('#xr-enter')
+  const key = 'portfolio.xrHintDismissed'
+  let dismissed = false
+  try { dismissed = sessionStorage.getItem(key)==='1' } catch { /* Storage may be blocked. */ }
+  one('.xr-hint button').onclick = () => {
+    dismissed = true
+    hint.hidden = true
+    try { sessionStorage.setItem(key,'1') } catch { /* Keep this page dismissed. */ }
+  }
 
+  // Keep both hidden while support is unknown, including when a headset
+  // connects or disconnects while the page is open.
+  let check = 0
+  let ready: Promise<void> | undefined
+  async function refresh() {
+    const current = ++check
+    hint.hidden = entry.hidden = true
+    const supported = xrSystem && isSecureContext && window.top===window &&
+      await xrSystem.isSessionSupported('immersive-vr').catch(()=>false)
+    if (current!==check) return
+    if (!supported) {
+      hint.hidden = dismissed
+      return
+    }
+    ready ??= enableImmersiveEntry(xrSystem,entry)
+    await ready
+    if (current===check) entry.hidden = false
+  }
+  const update = () => { void refresh().catch(()=>{ ready = undefined }) }
+  xrSystem?.addEventListener?.('devicechange',update)
+  update()
+}
+
+async function enableImmersiveEntry(xrSystem: XRSystem, entry:HTMLButtonElement) {
   const [immersive, sculptures, visors] = await Promise.all([
     import('./immersive'), import('./sculpture'), import('./headset'),
   ])
-  const entry = one<HTMLButtonElement>('#xr-enter')
   const status = one('.xr-status')
   const chapters = [
     ['Principles', hero], ['Gaming', gaming], ['VR', vr],
     ['Apps', one('.mobile')], ['About', one('footer')],
   ] as const
-  entry.hidden = false
   entry.addEventListener('click', async () => {
     if (entry.getAttribute('aria-disabled') === 'true') return
     entry.setAttribute('aria-disabled','true')
@@ -322,7 +352,7 @@ async function enableImmersiveEntry() {
   })
 }
 
-void enableImmersiveEntry().catch(() => {})
+setupImmersiveEntry()
 layout()
 railState()
 updateMotion()

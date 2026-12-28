@@ -58,13 +58,15 @@ Gallery AR, Woca, and Fascroll use 11-second silent motion edits of the original
 
 ## Immersive view
 
-On a WebXR browser such as Meta Quest Browser, open the site from a secure HTTPS origin. **Enter Immersive View** appears next to the header contact links once the browser reports immersive VR support. The ordinary page works in other browsers. The browser requires a direct click to start the session.
+On a WebXR browser such as Meta Quest Browser, open the site from a secure HTTPS origin. **Enter Immersive View** appears next to the header contact links once the browser reports immersive VR support. The browser requires a direct click to start the session.
+
+Desktop browsers without immersive VR support show a headset note beside the hero. Dismissing the note hides it for that tab’s session. When a device connection changes, the page checks support again. The note and entry button stay hidden until the check finishes. Dismissing the note never disables entry on a supported device.
 
 The gallery opens facing four framed posters, with the portrait and introduction on the left and four small contact plates on the right. Walk either way around the loop through Entry, Principles, TV × Mobile, Virtual reality and Mobile apps. Illuminating a contact reveals its handle. Selecting it ends the session and focuses its link on the website.
 
 Facing the exhibits, look for a gold floor plan printed directly on the right wall beside the next doorway. In TV × Mobile and Mobile apps, the map sits at the end of the wall, just before the corner. Each plan is oriented to the visitor facing it. A red marker tracks position and heading. Fine lines connect five miniature posters to their destinations. Aim the right-hand lamp at a poster or the title beneath it and pull the right trigger to jump to its exhibit. The A-frame leads to Entry. The current room’s poster returns you to the room’s arrival point.
 
-The gold lines on the map, wall trim and plinths reflect the lamp. The shader in `src/gold.ts` uses the first surface hit by the beam to limit the reflection. Reduced motion keeps the highlight under the beam and stops the animated sweep.
+The gold door titles, map lines, wall trim and plinths reflect the lamp. The shader in `src/gold.ts` uses the first surface hit by the beam to limit the reflection. Reduced motion keeps the highlight under the beam and stops the animated sweep.
 
 Turn the left palm up toward your eyes to see the wrist guide. Point the right lamp at **Exit VR** on the guide and press the right trigger to return to the previous page position. Use the left stick to walk relative to the headset and the right stick to turn 30° at a time. To travel toward a point, aim a controller, hold A or X, pull your hand toward you and release. The edges of the scene stretch during travel.
 

@@ -1,6 +1,6 @@
 import {
   BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  NoColorSpace, PlaneGeometry, SRGBColorSpace,
+  PlaneGeometry, SRGBColorSpace,
 } from 'three'
 import type portfolio from '../content.json'
 import {createGold} from './gold'
@@ -39,15 +39,18 @@ export function canvasMap(w: number, h: number, draw: (ctx: CanvasRenderingConte
   return map
 }
 
-// Lettering is printed directly on the wall, plinth or sign face.
+function lettering(c:CanvasRenderingContext2D, text:string, size:number, font:string, weight:number) {
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  c.font = weight + ' ' + size + 'px "' + font + '", Arial, sans-serif'
+  c.fillText(text, c.canvas.width/2, c.canvas.height/2, c.canvas.width-8)
+}
+
 export function inscription(parent: Group, position: Point, width: number, height: number, text: string,
-  size: number, color = 0xffefd2, font = 'Inter Tight', weight = 600) {
+  size: number, color = 0xffefd2, font = 'Inter Tight') {
   const map = canvasMap(Math.ceil(width*900),Math.ceil(height*900), c => {
     c.fillStyle = '#fff'
-    c.textAlign = 'center'
-    c.textBaseline = 'middle'
-    c.font = weight + ' ' + size + 'px "' + font + '", Arial, sans-serif'
-    c.fillText(text, c.canvas.width/2, c.canvas.height/2, c.canvas.width-8)
+    lettering(c,text,size,font,600)
   })
   return plane(parent,width,height,position,new MeshBasicMaterial({
     color, map, transparent:true, depthWrite:false, toneMapped:false,
@@ -135,10 +138,22 @@ export function galleryMaterials() {
   const miniatures = new Map(tour.map(id=>[id,print(id,true)]))
   const plans = new Map<number,CanvasTexture>()
   const gold = createGold()
+  // Each destination is named over two doorways. Share the print and
+  // material, and let the beam's world position pick out individual letters.
+  const signs = new Map(tour.map(id=>{
+    const mask = canvasMap(1728,288,c=>{
+      c.fillStyle = '#f00'
+      c.shadowBlur = 24
+      c.shadowColor = '#000c'
+      lettering(c,rooms[id].title.toUpperCase(),158,'Inter Tight',760)
+    })
+    return [id,gold.decal(mask,0xffce72,14)]
+  }))
   function release() {
     for (const textures of [art,miniatures,plans]) textures.forEach(texture=>texture.dispose())
+    signs.forEach(sign=>sign.uniforms.mask.value.dispose())
   }
-  return {wall,floor,art,miniatures,plans,gold,release}
+  return {wall,floor,art,miniatures,plans,gold,signs,release}
 }
 type Materials = ReturnType<typeof galleryMaterials>
 
@@ -173,7 +188,9 @@ function architecture(group: Group, room: Room, materials: Materials, blockers: 
       addWall(openingWidth,.9,door,height-.45)
       const next = side==='right' || (side==='rear' && (room.id==='Gaming' || room.id==='Apps'))
       const neighbor = rooms[tour[(tour.indexOf(room.id)+(next?1:4))%tour.length]]
-      inscription(wall,[door,3.28,.012],1.92,.32,neighbor.title.toUpperCase(),158,0xffce72,'Inter Tight',760)
+      const sign = new Mesh(new PlaneGeometry(1.92,.32),materials.signs.get(neighbor.id)!)
+      sign.position.set(door,3.28,.012)
+      wall.add(sign)
       const inlay = timber(wall,[openingWidth-.04,.006,.13],[door,.001,.067],0x272533)
       inlay.material.emissive.set(neighbor.color).multiplyScalar(.68)
     }
@@ -300,11 +317,8 @@ function floorGuide(right:Group,room:Room,materials:Materials,targets:Target[],
     c.scale(.001,.001)
     c.fillText('You are here',0,0,188)
   })
-  mask.colorSpace = NoColorSpace
-  // Preserve the coverage of fine lines when the texture is minified.
-  mask.premultiplyAlpha = true
   materials.plans.set(sign,mask)
-  const face = new Mesh(new PlaneGeometry(mapWidth,mapHeight),materials.gold.plan(mask))
+  const face = new Mesh(new PlaneGeometry(mapWidth,mapHeight),materials.gold.decal(mask,0xe2b26c,36))
   // Paint beneath the transparent position marker from every viewing angle.
   face.renderOrder = -1
   guide.add(face)

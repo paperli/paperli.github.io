@@ -25,12 +25,14 @@ function screen() {
   return geometry
 }
 
+const leaf = new Color('#77bb41')
+const shade = new Color('#206327')
+const light = new Color('#c6ed69')
+
 function acrylic() {
   return new ShaderMaterial({
     uniforms: {
-      orange:{ value:new Color('#ff4802') },
-      red:{ value:new Color('#c91100') },
-      honey:{ value:new Color('#ffad28') }
+      leaf:{value:leaf}, shade:{value:shade}, light:{value:light}
     },
     vertexShader: `
       varying vec3 vN, vP, vLocal, vEdge;
@@ -44,7 +46,7 @@ function acrylic() {
       }`,
     fragmentShader: `
       varying vec3 vN, vP, vLocal, vEdge;
-      uniform vec3 orange,red,honey;
+      uniform vec3 leaf,shade,light;
       void main() {
         vec3 N = normalize(vN);
         vec3 V = vec3(0.,0.,1.);
@@ -57,26 +59,26 @@ function acrylic() {
         float edge = smoothstep(.45, .87, max(abs(vLocal.x)*1.29,abs(vLocal.y)));
         float depth = clamp((vP.z + 8.)*.29 + .42, 0., 1.);
         float scatter = smoothstep(.38, 1.04, fill);
-        vec3 c = mix(red,orange,smoothstep(.14,.66,fill));
-        c = mix(c,honey,scatter*scatter*.92);
+        vec3 c = mix(shade,leaf,smoothstep(.14,.66,fill));
+        c = mix(c,light,scatter*scatter*.92);
         float cavity = mix(.11,.98,depth) * mix(.33,1.05,fill);
         c *= mix(1.,cavity + .095*edge,face);
         c *= .68 + .32*smoothstep(-.64,.06,key);
-        c += vec3(.25,.034,.001)*edge;
+        c += vec3(.049,.14,.008)*edge;
         float interstice = smoothstep(.78,1.,abs(vLocal.z)*29.);
         c *= 1.-.28*interstice*(1.-edge)*face*(1.-height);
-        c += vec3(.08,.02,.002) * (1.-interstice);
+        c += vec3(.013,.042,.003) * (1.-interstice);
         // Broad softboxes, bright grazing reflections and narrow rim glints.
         float band = smoothstep(.55,.99, dot(R,normalize(vec3(-.45,.9,.05))));
         float line = pow(max(0.,dot(R,normalize(vec3(.76,.5,-.38)))),20.);
         float strip = pow(max(0.,1.-abs(R.y-.57)),12.) * smoothstep(-.5,.35,R.z);
         float fresnel = pow(1.-facing,3.);
         float sheen = .5*band + .76*line + .7*strip + .25*fresnel;
-        c += vec3(1.,.83,.64) * sheen * (.4+.6*height);
+        c += vec3(.87,1.,.74) * sheen * (.4+.6*height);
         float glint = pow(max(0.,dot(R,normalize(vec3(-.65,.22,.73)))),28.);
         float reflection = pow(max(0.,1.-abs(R.y+.26)),28.)*smoothstep(.25,.92,R.z);
-        c += vec3(1.,.84,.69) * (.48*glint + .53*reflection);
-        c = mix(c,vec3(1.,.88,.69),max(0.,N.y-.68)*1.06*(1.-face));
+        c += vec3(.9,1.,.82) * (.48*glint + .53*reflection);
+        c = mix(c,vec3(.9,1.,.74),max(0.,N.y-.68)*1.06*(1.-face));
         gl_FragColor = vec4(c,1.);
         #include <colorspace_fragment>
       }`
@@ -133,7 +135,7 @@ export function createSpatialSculpture() {
   fins.frustumCulled = false
   fins.instanceMatrix.setUsage(DynamicDrawUsage)
   for (let i = 0; i < fins.count; i++) {
-    color.setHSL(.032 + .037 * i / fins.count, .94, .48)
+    color.copy(leaf).lerp(light,.52*i/(fins.count-1))
     fins.setColorAt(i, color)
   }
   function update(form: Form, phase: number) {

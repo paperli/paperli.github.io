@@ -114,11 +114,56 @@ async function exercise(page,render3d) {
   const images=await page.locator('img').evaluateAll(list=>list.filter(el=>!el.naturalWidth).map(el=>el.src))
   assert.deepEqual(images,[])
 }
+async function checkImmersiveEntry(browser) {
+  const page=await browser.newPage({viewport:{width:1280,height:720}})
+  page.setDefaultTimeout(8000)
+  page.on('pageerror',error=>failures.push(error.message))
+  // Hold the support check open to catch a flash of the desktop hint in VR.
+  await page.addInitScript(()=>{
+    const xr=new EventTarget()
+    xr.isSessionSupported=mode=>new Promise(resolve=>{
+      if (mode==='immersive-vr') window.resolveVR=resolve
+    })
+    Object.defineProperty(navigator,'xr',{value:xr})
+  })
+  await page.goto(url)
+  const hint=page.locator('.xr-hint')
+  const entry=page.locator('#xr-enter')
+  const setSupport=async supported=>page.evaluate(value=>{
+    navigator.xr.dispatchEvent(new Event('devicechange'))
+    window.resolveVR(value)
+  },supported)
+  await page.waitForFunction(()=>window.resolveVR)
+  assert(await hint.isHidden() && await entry.isHidden())
+  await page.evaluate(()=>window.resolveVR(true))
+  await entry.waitFor()
+  assert(await hint.isHidden())
+  await setSupport(false)
+  await hint.waitFor()
+  assert(await entry.isHidden())
+  await page.getByRole('button',{name:'Dismiss VR headset note'}).press('Enter')
+  assert(await hint.isHidden())
+  await page.reload()
+  await page.waitForFunction(()=>window.resolveVR)
+  await page.evaluate(()=>window.resolveVR(false))
+  assert(await hint.isHidden())
+  await setSupport(true)
+  await entry.waitFor()
+  assert(await hint.isHidden())
+  await page.close()
+}
 async function responsive(page) {
   for (const [width,height] of [[320,568],[390,844],[430,932],[600,900],[750,1024],[768,1024],[844,390],[1024,768],[1280,720],[1440,900],[1920,1080]]) {
     await page.setViewportSize({width,height})
     await reveal(page,'.hero')
     assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth),'Overflow at '+width)
+    const hint=await page.locator('.xr-hint').boundingBox()
+    assert.equal(!!hint,width>=760,'Desktop headset note at '+width)
+    if (hint) {
+      assert(hint.x>=0 && hint.x+hint.width<=width && hint.y>=0 && hint.y+hint.height<=height)
+      const close=page.locator('.xr-hint button')
+      await close.click({trial:true})
+    }
     for (const item of ['.identity','header nav','.pager','#motion','.scroll-link']) {
       const box=await page.locator(item).boundingBox()
       assert(box.x>=0&&box.x+box.width<=width,item+' at '+width)
@@ -142,6 +187,7 @@ async function responsive(page) {
 }
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try {
+  await checkImmersiveEntry(browser)
   const page=await open(browser,{reducedMotion:'reduce'})
   await exercise(page,true)
   console.log('WebGL, navigation, keyboard, tabs, all reels, contact handoff, CV OK')

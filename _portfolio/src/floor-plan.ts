@@ -20,7 +20,7 @@ export const openingWidth = 2.12
 export const rooms: Record<Chapter, Room> = {
   Gallery: {id:'Gallery', title:'Entry', x:0, z:0, width:8.4, yaw:0, color:'#91b7dc',
     doors:{rear:2.8, right:2.9}},
-  Principles: {id:'Principles', title:'Principles', x:8.4, z:0, width:8.4, yaw:0, color:'#ff784b',
+  Principles: {id:'Principles', title:'Principles', x:8.4, z:0, width:8.4, yaw:0, color:'#77bb41',
     doors:{left:-2.9, right:2.9}},
   Gaming: {id:'Gaming', title:'TV × Mobile', x:17.4, z:0, width:9.6, yaw:0, color:'#b0a3ff',
     doors:{left:-2.9, rear:-2.5}},

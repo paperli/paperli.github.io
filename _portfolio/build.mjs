@@ -16,6 +16,7 @@ const icons = {
   linkedin:'M4 9v11M4 4v.3M10 20V9m0 4c1-5.5 10-6.2 10 .9V20',
   github:'M9.5 21v-3c-4 .9-4.5-1.6-6-2.5M14.5 21v-3c0-1.2-.5-2-1-2.3 3.5-.5 6.3-1.7 6.3-6a5 5 0 0 0-1.4-3.5s.6-1.8-.1-3.4C16.6 2.4 14 4 14 4a14 14 0 0 0-4 0S7.4 2.4 5.7 2.8c-.7 1.6-.1 3.4-.1 3.4a5 5 0 0 0-1.4 3.5c0 4.3 2.8 5.5 6.3 6-.6.5-1 1.3-1 2.3',
   headset:'M3 6h18l1 3v7l-2 2h-4l-3-4h-2l-3 4H4l-2-2V9z M2 11h-1m22 0h-1',
+  close:'M6 6l12 12M18 6 6 18',
   mic:'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 10a7 7 0 0 0 14 0M12 17v5M9 22h6',
 }
 const asterisk = `<svg class="asterisk" aria-hidden="true" viewBox="0 0 20 20">${Array.from({length:6},(_,i)=>`<path d="M10 0v20" stroke="currentColor" stroke-width="2.1" transform="rotate(${i*30} 10 10)"/>`).join('')}</svg>`
@@ -93,6 +94,11 @@ const page = `<!DOCTYPE html>
         <button id="motion" aria-label="Pause animation">${icon('pause')}${icon('play')}</button>
       </div>
     </section>
+
+    <div class="xr-hint" role="note" hidden>
+      ${icon('headset')}<span>Immersive view available on VR headsets</span>
+      <button type="button" aria-label="Dismiss VR headset note">${icon('close')}</button>
+    </div>
 
     <section id="work" class="gaming" aria-label="${gaming.title}">
       <div class="game-stage">

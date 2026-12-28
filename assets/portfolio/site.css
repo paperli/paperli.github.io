@@ -19,7 +19,8 @@
 :root {
   --paper:#f8f7f3;
   --ink:#191917;
-  --orange:#ff510f;
+  --accent:#77bb41;
+  --accent-ink:#467e22;
   --gutter:clamp(28px,5.9vw,140px);
   --bar:clamp(80px,7vw,116px);
   --serif:"Instrument Serif",Georgia,serif;
@@ -44,7 +45,7 @@ a {text-decoration:none}
 .symbols {position:absolute;width:0;height:0}
 .icon {display:block;width:1em;height:1em;flex:none}
 img,canvas,video {display:block}
-::selection {color:white;background:#cb3f05}
+::selection {color:white;background:var(--accent-ink)}
 .header-utilities,header,header nav,.identity,.contact,.hero-footer,.scroll-link,.pager,.tabs,.label,.rail-controls,.case {
   display:flex;align-items:center
 }
@@ -78,6 +79,30 @@ header nav {gap:clamp(20px,2.45vw,44px)}
 }
 .xr-enter .icon {width:19px;height:19px}
 .xr-enter[aria-disabled="true"] {opacity:.65}
+.xr-hint {display:none}
+@media(min-width:760px) and (hover:hover) and (pointer:fine) {
+  .xr-hint:not([hidden]) {
+    position:absolute;z-index:5;right:var(--gutter);transform:translateY(-36%);
+    display:flex;align-items:center;gap:10px;padding:12px 22px 12px 17px;
+    border-radius:100px;background:var(--ink);color:var(--paper);
+    box-shadow:0 4px 14px #1919171a,0 10px 30px #1919171a;
+    font-size:14px;font-weight:500;letter-spacing:-.01em;white-space:nowrap
+  }
+  .xr-hint>.icon {width:22px;height:22px;color:var(--accent)}
+  .xr-hint button {
+    position:absolute;right:-5px;top:-9px;width:25px;height:25px;border-radius:50%;
+    color:var(--ink);background:var(--paper);border:1px solid #19191721;
+    box-shadow:0 2px 5px #19191714
+  }
+  .xr-hint button::before {content:"";position:absolute;inset:-6px}
+  .xr-hint button:hover {background:#e4f5d3}
+  .xr-hint button .icon {width:15px;height:15px;stroke-width:2}
+}
+@media(max-height:699px) {
+  .xr-hint:not([hidden]) {
+    top:calc(var(--bar) + 9px);left:var(--gutter);right:auto;transform:none
+  }
+}
 .xr-status {position:absolute}
 .xr-status:not(:empty) {
   top:calc(100% - 4px);right:var(--gutter);max-width:min(32ch,88vw);
@@ -111,7 +136,7 @@ header .cv .icon {width:16px;height:16px}
   gap:11px;text-transform:uppercase;font:550 12px/1.2 "Inter Tight",Arial,sans-serif;letter-spacing:.13em
 }
 #number {font-variant-numeric:tabular-nums;margin-left:-10px}
-.asterisk {color:var(--orange);width:20px;height:20px}
+.asterisk {color:var(--accent);width:20px;height:20px}
 h1 {display:grid;font-size:min(6.18vw,11svh);line-height:.985;font-weight:500;
   letter-spacing:-.03em;margin-top:clamp(24px,2.25vw,52px)}
 .quote {
@@ -130,7 +155,7 @@ em {font:italic 400 1.12em/1.04 var(--serif);letter-spacing:-.026em}
 .sculpture::after {
   content:"";position:absolute;z-index:-1;
   width:75%;height:11%;bottom:1.5%;left:14%;
-  background:radial-gradient(closest-side,#a43b0b2b,transparent);
+  background:radial-gradient(closest-side,#3c6c202b,transparent);
   filter:blur(11px);transform:rotate(-3deg)
 }
 .sculpture,.headset {isolation:isolate}
@@ -151,10 +176,10 @@ canvas.ready {opacity:1}
 .pager .arrow:last-child {margin-left:9px}
 .dot {width:30px}
 .dot::before {content:"";width:7px;height:7px;background:#c6c5be;border-radius:50%;transition:background .24s}
-.dot[aria-current="true"]::before {background:var(--orange);width:8px;height:8px}
+.dot[aria-current="true"]::before {background:var(--accent-ink);width:8px;height:8px}
 .dot svg {position:absolute;width:24px;opacity:0;transform:rotate(-90deg)}
 .dot[aria-current="true"] svg {opacity:1}
-.dot circle {stroke:var(--orange);stroke-width:1.6;fill:none;stroke-dasharray:1;stroke-dashoffset:var(--time,0)}
+.dot circle {stroke:var(--accent);stroke-width:1.6;fill:none;stroke-dasharray:1;stroke-dashoffset:var(--time,0)}
 #motion {justify-self:end;margin-right:-6px}
 #motion::before {content:"";position:absolute;inset:5px;border:1px solid #c9c8c2;border-radius:50%}
 #motion .icon {width:16px;height:16px;stroke-width:2.65}
@@ -362,8 +387,8 @@ body.links-in-header footer nav:focus-within .contact {opacity:1;transform:none}
   .identity:hover img {transform:rotate(-10deg)}
   .contact:hover .icon,.case:hover .icon {transform:translate(2px,-2px)}
   .contact.cv:hover .icon,.scroll-link:hover .icon {transform:translateY(3px)}
-  .arrow:hover,#motion:hover {color:var(--orange)}
-  .dot:hover::before {background:var(--orange)}
+  .arrow:hover,#motion:hover {color:var(--accent-ink)}
+  .dot:hover::before {background:var(--accent-ink)}
   .device:hover {transform:translateY(-7px)}
 }
 @media(min-width:1051px) {

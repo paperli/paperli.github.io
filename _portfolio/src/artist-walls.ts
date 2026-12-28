@@ -20,7 +20,7 @@ function installPortrait(wall: Group, content: typeof portfolio) {
     c.font = '600 288px "Pixelify Sans", monospace'
     c.fillText(content.name, 0, 235, 2032)
     c.font = '600 100px "Inter Tight", Arial, sans-serif'
-    c.fillStyle = '#ffbb72'
+    c.fillStyle = '#acdc76'
     c.fillText(content.role, 12, 404)
     c.fillRect(12, 493, 190, 6)
     c.fillStyle = '#fff4de'
