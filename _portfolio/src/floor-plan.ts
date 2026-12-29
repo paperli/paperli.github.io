@@ -34,7 +34,7 @@ export const wallInset = .07
 
 // Leave enough room for the first view to include the flanking exhibits.
 const arrivalZ:Record<Chapter,number> = {
-  Gallery:0, Principles:2.65, Gaming:0, VR:.85, Apps:1.15,
+  Gallery:0, Principles:2.65, Gaming:0, VR:1.95, Apps:1.15,
 }
 export function arrival(room:Room) {
   return {x:room.x,z:room.z+Math.cos(room.yaw)*arrivalZ[room.id]}
@@ -45,13 +45,14 @@ function stand(x:number,z:number,width:number,depth:number,focusZ=0) {
   return {x,z,width,depth,yaw:Math.atan2(-x,focusZ-z)}
 }
 export const phoneRadius = 3.48
+export const arcade = {width:2.86, depth:2.58}
 export const installations = {
   Principles: [
     stand(-.16,-2.65,1.74,1.40),
     stand(-2.63,-.47,1.74,1.40,1.10),
     stand(2.72,-.81,1.74,1.40,1.10),
   ],
-  VR: [-2.02,2.02].map(x=>stand(x,-2.54,2.3,.94,arrivalZ.VR)),
+  VR: [-2.38,2.38].map(x=>stand(x,-2.12,arcade.width,arcade.depth,arrivalZ.VR)),
   Apps: [-54,0,54].map(degrees=>{
     const angle = degrees*Math.PI/180
     return stand(phoneRadius*Math.sin(angle),-phoneRadius*Math.cos(angle),1.42,.88)

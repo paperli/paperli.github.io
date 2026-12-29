@@ -4,7 +4,7 @@ import {
 } from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import type portfolio from '../content.json'
-import type {createVisor} from './headset'
+import {createArcade} from './vr-arcade'
 import type {createSpatialSculpture} from './sculpture'
 import {phoneFactory} from './phones'
 
@@ -132,7 +132,7 @@ function controllerMaterial(accent: string) {
 }
 
 export function buildChapter(chapter: Chapter, root: Group, onContact: (id: string) => void,
-  factories: {sculpture: typeof createSpatialSculpture, visor: typeof createVisor}, reduced: boolean,
+  factories: {sculpture: typeof createSpatialSculpture}, reduced: boolean,
   content: typeof portfolio, navigate: Navigate, materials: ReturnType<typeof galleryMaterials>) {
   const group = new Group()
   root.add(group)
@@ -226,32 +226,12 @@ export function buildChapter(chapter: Chapter, root: Group, onContact: (id: stri
       for (const experience of content.xr.experiences) {
         const driving = experience.id === 'driving'
         const stand = station(group,installations.VR[driving ? 0 : 1])
-
-        shadow(stand,[0,.008,0],3.35,1.85)
-        block(stand,[2.04,.13,.76],[0,.065,0],0x1b2832)
-        const base = block(stand,[2.26,.79,.9],[0,.495,0],0x273e4e,.055)
-        goldEdge(stand,2.28,.92,.887)
-        block(stand,[2.3,.064,.94],[0,.927,0],0xdedbd2)
-        shadow(stand,[0,.962,0],2.18,.77)
-        for (const x of [-.61,.61]) {
-          block(stand,[.072,.27,.07],[x,1.08,0],0xd5ac70)
-        }
-        inscription(stand,[0,.586,.455],2.03,.24,experience.title,148)
-        inscription(stand,[0,.359,.455],1.92,.16,experience.credit,96,0xf3c782)
-
-        const visor = factories.visor()
-        visor.object.scale.setScalar(.63)
-        // The shared model is authored forward of its origin. Center the
-        // housing over the two supports and keep the notch unobstructed.
-        visor.object.position.set(0,1.7,-.43)
-        stand.add(visor.object)
-        const view = textureLoader.load(assets + experience.image)
-        view.colorSpace = SRGBColorSpace
-        view.flipY = false
-        view.repeat.y = .581
-        view.offset.y = driving ? .31 : .22
-        visor.display.material.map = view
-        room.blockers.push(base,visor.display)
+        stand.userData.rigidTravel = true
+        const {object} = createArcade(experience, textureLoader.load(assets + experience.image))
+        stand.add(object)
+        object.traverse(part => {
+          if (part instanceof Mesh && part.material.depthWrite) room.blockers.push(part)
+        })
       }
       break
     }

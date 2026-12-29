@@ -8,9 +8,16 @@ import {
 const field = `
 uniform vec2 travelOrigin;
 uniform vec4 travelAxis; // normalized XZ, resolved distance, residual in metres
+#ifdef RIGID_TRAVEL
+uniform vec2 travelAnchor;
+#endif
 vec4 travelView(vec4 point) {
   if (travelAxis.w <= 0.) return point;
+  #ifdef RIGID_TRAVEL
+  vec2 relative = travelAnchor - travelOrigin;
+  #else
   vec2 relative = (cameraPosition + point.xyz * mat3(viewMatrix)).xz - travelOrigin;
+  #endif
   float along = dot(relative, travelAxis.xy);
   float lateral = abs(dot(relative, vec2(-travelAxis.y, travelAxis.x)));
   float focus = smoothstep(-2. * travelAxis.z - 2., 0., along)
@@ -50,19 +57,20 @@ export function createTravelEffect(reduced: boolean) {
   const restore: Array<() => void> = []
   let expanded = false
 
-  function prepare(material: Material) {
+  function prepare(material: Material, anchor?: Vector2) {
     if (materials.has(material)) return
     materials.add(material)
     const compile = material.onBeforeCompile
     const key = material.customProgramCacheKey
     const originalKey = key.call(material)
-    material.customProgramCacheKey = () => originalKey + ':gallery-travel'
+    material.customProgramCacheKey = () => originalKey + (anchor ? ':rigid-travel' : ':gallery-travel')
     material.onBeforeCompile = function(shader, renderer) {
       compile.call(this, shader, renderer)
       Object.assign(shader.uniforms, uniforms)
+      if (anchor) shader.uniforms.travelAnchor = {value:anchor}
       // Expand Three's projection chunk after skinning/instancing. The print
       // shaders already project a view-space expression directly.
-      shader.vertexShader = field + shader.vertexShader
+      shader.vertexShader = (anchor ? '#define RIGID_TRAVEL\n' : '') + field + shader.vertexShader
         .replace('#include <project_vertex>', ShaderChunk.project_vertex)
         .replace(/gl_Position\s*=\s*projectionMatrix\s*\*\s*([^;]+);/g,
           'gl_Position = projectionMatrix * travelView($1);')
@@ -79,12 +87,18 @@ export function createTravelEffect(reduced: boolean) {
     bindWorld(child)
   }
 
-  function bindWorld(node: Object3D) {
+  function bindWorld(node: Object3D, anchor?: Vector2) {
     if (nodes.has(node)) return
     nodes.add(node)
     node.addEventListener('childadded', onChildAdded)
+    // Sample the field once per static assembly. Its layered panels must
+    // travel together even where the field bends sharply across a decal.
+    if (node.userData.rigidTravel) {
+      const {x,z} = node.getWorldPosition(new Vector3())
+      anchor = new Vector2(x,z)
+    }
     if (node instanceof Mesh) {
-      subdivide(node)
+      if (!anchor) subdivide(node)
       if (node.frustumCulled) {
         culled.add(node)
         node.frustumCulled = !expanded
@@ -93,11 +107,11 @@ export function createTravelEffect(reduced: boolean) {
       const before = node.onBeforeRender
       node.onBeforeRender = function(renderer, scene, camera, geometry, material, group) {
         before.call(this, renderer, scene, camera, geometry, material, group)
-        prepare(material)
+        prepare(material,anchor)
       }
       restore.push(() => { node.onBeforeRender = before })
     }
-    for (const child of node.children) bindWorld(child)
+    for (const child of node.children) bindWorld(child,anchor)
   }
 
   function expandCulling(active: boolean) {

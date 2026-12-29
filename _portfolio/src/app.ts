@@ -287,8 +287,8 @@ function setupImmersiveEntry() {
 }
 
 async function enableImmersiveEntry(xrSystem: XRSystem, entry:HTMLButtonElement) {
-  const [immersive, sculptures, visors] = await Promise.all([
-    import('./immersive'), import('./sculpture'), import('./headset'),
+  const [immersive, sculptures] = await Promise.all([
+    import('./immersive'), import('./sculpture'),
   ])
   const status = one('.xr-status')
   const chapters = [
@@ -336,7 +336,7 @@ async function enableImmersiveEntry(xrSystem: XRSystem, entry:HTMLButtonElement)
       const activeSession = session
       await immersive.presentImmersive(activeSession,{
         content,
-        factories:{sculpture:sculptures.createSpatialSculpture,visor:visors.createVisor},
+        factories:{sculpture:sculptures.createSpatialSculpture},
         onContact:id => {
           contactId = id
           void activeSession.end().catch(() => { contactId = undefined })
