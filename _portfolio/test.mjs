@@ -1,5 +1,6 @@
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
+import {build} from 'esbuild'
 
 const url = 'http://127.0.0.1:'+(process.env.PORT||4173)+'/'
 const failures = []
@@ -17,6 +18,18 @@ async function reveal(page,selector) {
   await delay(page)
 }
 const selected = page=>page.locator('#number').textContent()
+async function checkLamp(browser) {
+  // Exercise the real model and pose code without a headset or a WebGL context.
+  const page=await browser.newPage()
+  const {outputFiles}=await build({entryPoints:['test-lamp.js'],bundle:true,write:false,
+    loader:{'.glb':'binary'},format:'iife',globalName:'lampTest'})
+  await page.route(url+'lamp-test',route=>route.fulfill({contentType:'text/html',body:'<!doctype html>'}))
+  await page.goto(url+'lamp-test')
+  await page.addScriptTag({content:outputFiles[0].text})
+  await page.evaluate(()=>lampTest.check())
+  await page.close()
+  console.log('Controller grip, finger poses, rigid lamp, pointer and fallback OK')
+}
 async function checkLabelMarks(page,playState) {
   const marks=page.locator('.label .asterisk[aria-hidden="true"]')
   const states=await marks.evaluateAll(items=>items.map(el=>{
@@ -196,6 +209,7 @@ async function responsive(page) {
 }
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try {
+  await checkLamp(browser)
   await checkImmersiveEntry(browser)
   const page=await open(browser,{reducedMotion:'reduce'})
   assert.equal(await page.locator('.label use[href="#i-big-blocks"]').count(),2)

@@ -81,8 +81,7 @@ export function createGold() {
     wall.add(band)
   }
 
-  // Red marks gold lettering or linework. The map also uses green and blue
-  // for its legend and locator. Only the gold and its fringe catch the light.
+  // The red channel carries the lettering and floor plan. Alpha includes the fringe.
   function decal(mask:CanvasTexture, color:number, frequency:number) {
     mask.colorSpace = NoColorSpace
     mask.premultiplyAlpha = true
@@ -98,11 +97,10 @@ export function createGold() {
           vec4 m = texture2D(mask,coords);
           if (m.a == 0.) discard;
           float brightness = shine(frequency);
-          float ink = m.r + m.g + m.b;
+          float ink = m.r;
           float glow = max(0., m.a - ink) * min(brightness, 1.);
           float alpha = min(1., ink + glow);
-          vec3 color = gild(inkColor,brightness) * m.r
-                     + vec3(1.,.888,.68) * m.g + vec3(1.,.1,.052) * m.b
+          vec3 color = gild(inkColor,brightness) * ink
                      + vec3(.92,.405,.073) * glow;
           gl_FragColor = vec4(color / max(alpha,.0001),alpha);
           #include <colorspace_fragment>

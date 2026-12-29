@@ -89,11 +89,13 @@ export async function presentImmersive(session: XRSession, options: EntryOptions
   const ray = new Raycaster()
   ray.far = 7
   const hover = new Set<Mesh>()
-  const hands = createHands(renderer.xr,movement.rig,camera,()=>{
-    if (!ending && !movement.pulling && session.visibilityState==='visible') point(true)
-  })
-  function point(select:boolean) {
-    if (!hands.aim(ray)) return
+  const hands = await createHands(renderer.xr,movement.rig,camera)
+  function select(event:XRInputSourceEvent) {
+    if (event.inputSource.handedness==='right' && !ending && !movement.pulling &&
+        session.visibilityState==='visible') point(event.frame,true)
+  }
+  function point(frame:XRFrame,select:boolean,dt=0) {
+    if (!hands.aim(ray,frame,dt)) return
     const panel = hands.pointWrist(ray)
     if (panel) {
       hands.update(panel.distance,panel.exit,true)
@@ -121,6 +123,7 @@ export async function presentImmersive(session: XRSession, options: EntryOptions
     if (disposed) return
     disposed = true
     session.removeEventListener('visibilitychange', visibilityChanged)
+    session.removeEventListener('select',select)
     renderer.setAnimationLoop(null)
     library.forEach(chapter => chapter.stop())
     movement.dispose()
@@ -140,6 +143,7 @@ export async function presentImmersive(session: XRSession, options: EntryOptions
     await renderer.xr.setSession(session)
     session.addEventListener('end', dispose, {once: true})
     session.addEventListener('visibilitychange', visibilityChanged)
+    session.addEventListener('select',select)
     const forward = new Vector3()
     renderer.setAnimationLoop((time, frame) => {
       if (!frame || disposed) return
@@ -148,7 +152,7 @@ export async function presentImmersive(session: XRSession, options: EntryOptions
       movement.update(time,frame)
       stage.updateMatrixWorld(true)
       hover.clear()
-      const distance = point(false) ?? 0
+      const distance = point(frame,false,dt) ?? 0
       materials.gold.update(ray,distance,reduced ? 0 : time*.001)
       const room = roomAt(movement.head)
       if (room !== current) {

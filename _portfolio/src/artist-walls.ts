@@ -6,15 +6,20 @@ import type portfolio from '../content.json'
 import type {Target} from './immersive-scenes'
 import {canvasMap, darkPlate, frame, plane} from './gallery'
 
+const bioWidth = 2.24
+const bioLeft = -.27
+const bioTop = 2.55
+
 function installPortrait(wall: Group, content: typeof portfolio) {
   const width = 1.26
   const height = width * 1.25
-  frame(wall, -1.34, 1.68, width, height)
+  frame(wall, -1.24, 1.68, width, height)
   const portrait = new TextureLoader().load('/assets/portfolio/paper-lee.webp')
   portrait.colorSpace = SRGBColorSpace
   portrait.anisotropy = 4
-  plane(wall, width, height, [-1.34, 1.68, .12], new MeshBasicMaterial({map: portrait}))
+  plane(wall, width, height, [-1.24, 1.68, .12], new MeshBasicMaterial({map: portrait}))
 
+  let baseline = 646
   const bio = canvasMap(2048, 1280, c => {
     c.fillStyle = '#fff4de'
     c.font = '600 288px "Pixelify Sans", monospace'
@@ -26,20 +31,22 @@ function installPortrait(wall: Group, content: typeof portfolio) {
     c.fillStyle = '#fff4de'
     c.font = '500 90px "Inter Tight", Arial, sans-serif'
     let line = ''
-    let y = 646
     for (const word of content.bio.split(' ')) {
       const next = (line + ' ' + word).trim()
       if (c.measureText(next).width > 2024) {
-        c.fillText(line, 12, y)
+        c.fillText(line, 12, baseline)
         line = word
-        y += 116
+        baseline += 116
       } else line = next
     }
-    c.fillText(line, 12, y)
+    c.fillText(line, 12, baseline)
   })
-  plane(wall, 2.56, 1.6, [.88, 1.68, .035], new MeshBasicMaterial({
+  const bioHeight = bioWidth * 1280 / 2048
+  plane(wall, bioWidth, bioHeight, [bioLeft + bioWidth/2, bioTop - bioHeight/2, .035], new MeshBasicMaterial({
     map: bio, transparent: true, depthWrite: false, toneMapped: false,
   }))
+  // Follow the last line even when a fallback font wraps the paragraph differently.
+  return bioTop - baseline * bioWidth / 2048
 }
 
 // Build a rounded relief from the same 24-unit SVG symbols as the page header.
@@ -139,15 +146,18 @@ const fragmentShader = `
     #include <colorspace_fragment>
   }`
 
-export function installArtistWalls(left: Group, right: Group, targets: Target[], content: typeof portfolio,
+export function installArtistWall(wall: Group, targets: Target[], content: typeof portfolio,
   onContact: (id: string) => void, reduced: boolean) {
-  installPortrait(left, content)
-  const size = .69
+  const baseline = installPortrait(wall, content)
+  const size = .46
+  const gap = .12
+  const step = size + gap
+  const middle = (content.contacts.length - 1) / 2
+  const y = baseline - .14 - size/2
   const face = new PlaneGeometry(size, size)
   const icons = content.contacts.map(({id, label, handle}, index) => {
-    const x = -.6 + (index % 2 - .5) * .78
-    const y = index < 2 ? 2.06 : 1.28
-    darkPlate(right, x, y, size, size)
+    const x = bioLeft + bioWidth/2 + (index - middle) * step
+    darkPlate(wall, x, y, size, size)
     const relief = iconRelief(id, label, handle)
     const aim = new Vector2(.5, .5)
     const uniforms = {
@@ -157,7 +167,7 @@ export function installArtistWalls(left: Group, right: Group, targets: Target[],
       uniforms, vertexShader, fragmentShader, toneMapped: false,
     }))
     surface.position.set(x, y, .042)
-    right.add(surface)
+    wall.add(surface)
     targets.push({surface, aim, action: () => onContact(id)})
 
     function paint(hover: Set<Mesh>, time: number, dt: number) {

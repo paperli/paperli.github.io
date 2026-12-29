@@ -1,12 +1,12 @@
 import {
-  AdditiveBlending, CylinderGeometry, Group, Mesh, MeshStandardMaterial, ShaderMaterial, SpotLight,
+  AdditiveBlending, CylinderGeometry, Group, Mesh, ShaderMaterial, SpotLight,
   Quaternion, Vector3, type Camera, type Raycaster, type WebXRManager,
 } from 'three'
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {wristGuide} from './palm'
+import {controllerModels} from './glove'
 
-// Both Tempest hand poses are baked in WebXR grip space. The handle is at
-// the grip origin, with the front of the lens 158 mm along local -Z.
+// The hands use WebXR grip space. The lens sits on the independent pointing
+// axis, 158 mm from the center of the grip.
 export const lens = .158
 export const halfAngle = Math.PI / 18
 const reach = 7
@@ -57,48 +57,52 @@ function lightShaft() {
   return beam
 }
 
-// Controller slots can change on reconnection. Own a single lamp and wrist
-// guide and bind them by handedness on each input sample.
-export function createHands(xr:WebXRManager, rig:Group, camera:Camera, select:()=>void) {
+// Read the current frame directly. A controller can already be present
+// before Three's inputsourceschange listeners have been installed.
+type ControllerPose = {
+  grip:Group, pointer:Group, source?:XRInputSource, offset:Quaternion, calibrated:boolean
+}
+function controller(side:'left'|'right') {
+  const pointer = new Group(), grip = new Group()
+  const state:ControllerPose = {pointer,grip,offset:new Quaternion(),calibrated:false}
+  function sample(group:Group,pose?:XRPose|null) {
+    group.visible = !!pose
+    if (!pose) return
+    const {position,orientation:q} = pose.transform
+    group.position.set(position.x,position.y,position.z)
+    group.quaternion.set(q.x,q.y,q.z,q.w)
+  }
+  return {read(frame:XRFrame,space:XRReferenceSpace) {
+    let current:XRInputSource|undefined
+    for (const source of frame.session.inputSources) {
+      if (source.handedness!==side) continue
+      const aim = frame.getPose(source.targetRaySpace,space)
+      const held = source.gripSpace && frame.getPose(source.gripSpace,space)
+      if (!aim && !held) continue
+      current = source
+      sample(pointer,aim)
+      sample(grip,held)
+      if (source.gamepad && !source.hand) break
+    }
+    if (current!==state.source) {
+      state.source = current
+      state.calibrated = false
+      state.offset.identity()
+    }
+    return current ? state : undefined
+  }}
+}
+
+export async function createHands(xr:WebXRManager, rig:Group, camera:Camera) {
   const wrist = wristGuide()
+  const leftSlot = controller('left'), rightSlot = controller('right')
+  const {left:leftHand,right:rightHand,torch} = await controllerModels()
+  wrist.left.add(leftHand.mesh)
   const lamp = new Group()
-  lamp.visible = false
-  rig.add(wrist.left,lamp)
-
-  const slots = [0,1].map(index=>{
-    const pointer = xr.getController(index)
-    const grip = xr.getControllerGrip(index)
-    rig.add(pointer,grip)
-    const slot = {pointer,grip,side:'none' as XRHandedness}
-    pointer.addEventListener('connected', ({data})=>{ slot.side = data.handedness })
-    pointer.addEventListener('disconnected', ()=>{ slot.side = 'none' })
-    pointer.addEventListener('select', ()=>{
-      if (slot.side==='right' && pointer.visible) select()
-    })
-    return slot
-  })
-
-  const handle = new Mesh(
-    new CylinderGeometry(.035, .022, .244, 8),
-    new MeshStandardMaterial({color: 0x35444b, flatShading: true}),
-  )
-  handle.rotation.x = -Math.PI / 2
-  handle.position.z = .122 - lens
-  lamp.add(handle)
-  new GLTFLoader().load('/assets/portfolio/flashlight.glb?v=grip2', ({scene}) => {
-    const torch = scene.getObjectByName('torch')
-    const palm = scene.getObjectByName('palm')
-    if (torch) {
-      handle.visible = false
-      lamp.add(torch)
-    }
-    if (palm) {
-      palm.scale.x = -1
-      wrist.left.add(palm)
-    }
-  }, undefined, () => {
-    // The fallback handle and the wrist controls work without the GLB.
-  })
+  lamp.name = 'lamp'
+  lamp.add(torch)
+  rightHand.mesh.visible = lamp.visible = false
+  rig.add(wrist.left,rightHand.mesh,lamp)
 
   const light = new SpotLight(0xffefbe, 6, reach, halfAngle, .68, 1.6)
   // A Three.js spotlight starts a metre above the origin. Set all three
@@ -108,29 +112,48 @@ export function createHands(xr:WebXRManager, rig:Group, camera:Camera, select:()
   const beam = lightShaft()
   lamp.add(beam,light,light.target)
 
+  const forward = new Vector3(0,0,-1)
   const axis = new Vector3()
   const held = new Vector3()
   const swing = new Quaternion()
-  function aim(ray:Raycaster) {
-    const left = slots.find(slot=>slot.side==='left')
-    const right = slots.find(slot=>slot.side==='right' && slot.pointer.visible)
+  function alignLamp(slot:ControllerPose) {
+    const {pointer,grip} = slot
+    axis.copy(forward).applyQuaternion(pointer.quaternion)
+    held.copy(forward).applyQuaternion(grip.quaternion)
+    swing.setFromUnitVectors(held,axis)
+    lamp.quaternion.copy(swing).multiply(grip.quaternion)
+    // Capture the fixed grip-to-barrel angle from the actual controller.
+    // After this, any runtime smoothing of the pointer affects only the lamp.
+    if (!slot.calibrated) {
+      slot.offset.copy(grip.quaternion).invert().multiply(lamp.quaternion)
+      slot.calibrated = true
+    }
+  }
+  function aim(ray:Raycaster,frame:XRFrame,dt=0) {
+    const space = xr.getReferenceSpace()
+    if (!space) return false
+    const left = leftSlot.read(frame,space)
+    const right = rightSlot.read(frame,space)
+    // The free hand and its guide share the unmodified grip pose.
     wrist.pose(left?.grip.visible ? left.grip : left?.pointer.visible ? left.pointer : undefined,camera)
-    lamp.visible = !!right
+    leftHand.update(left?.source,dt)
+    rightHand.update(right?.source,dt)
+    rightHand.mesh.visible = lamp.visible = !!right
     if (!right) return false
     const {pointer,grip} = right
-    // WebXR's grip -Z follows a rod held in the fist. It can point ~45°
-    // above the intended ray on Quest. Swing the whole torch to the runtime's
-    // pointing axis while retaining the grip center and wrist twist.
+    // Retain the controller's grip origin and roll. The whole barrel,
+    // beam and picking ray share the same pointing axis.
+    const pose = grip.visible ? grip : pointer
+    lamp.position.copy(pose.position)
     if (grip.visible) {
-      lamp.position.copy(grip.position)
-      axis.set(0,0,-1).applyQuaternion(pointer.quaternion)
-      held.set(0,0,-1).applyQuaternion(grip.quaternion)
-      swing.setFromUnitVectors(held,axis)
-      lamp.quaternion.copy(swing).multiply(grip.quaternion)
+      if (pointer.visible) alignLamp(right)
+      else lamp.quaternion.copy(grip.quaternion).multiply(right.offset)
+      rightHand.mesh.quaternion.copy(grip.quaternion).multiply(right.offset)
     } else {
-      lamp.position.copy(pointer.position)
       lamp.quaternion.copy(pointer.quaternion)
+      rightHand.mesh.quaternion.copy(pointer.quaternion)
     }
+    rightHand.mesh.position.copy(pose.position)
     lamp.updateWorldMatrix(true,true)
     // Start at the grip so the arm panel remains reachable inside the lens
     // offset. The beam itself starts at the lens on this same line.

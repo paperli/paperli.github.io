@@ -1,4 +1,5 @@
 import {build} from 'esbuild'
+import {createHash} from 'node:crypto'
 import {copyFile,readFile,writeFile,readdir,unlink} from 'node:fs/promises'
 const out = '../assets/portfolio/'
 const {name,role,bio,contacts,principles,gaming,xr,mobile} = JSON.parse(await readFile('content.json','utf8'))
@@ -167,7 +168,6 @@ const page = `<!DOCTYPE html>
 </html>
 `
 const cleanLines = text => text.replace(/[ \t]+$/gm, '')
-await writeFile('../index.html', cleanLines(page))
 const fonts = [
   ['@fontsource-variable/inter-tight','inter-tight-latin-wght-normal','inter'],
   ['@fontsource-variable/pixelify-sans','pixelify-sans-latin-wght-normal','pixelify-sans'],
@@ -180,10 +180,13 @@ for (const [path,filename,name] of fonts) {
 await copyFile('node_modules/three/LICENSE',out+'three-license.txt')
 const {metafile} = await build({
   entryPoints:['src/app.ts'],bundle:true,format:'esm',splitting:true,
+  loader:{'.glb':'binary'},
   target:'es2022',minify:true,outdir:out,chunkNames:'[name]-[hash]',metafile:true,legalComments:'inline',
   // Emit the bundled GLSL sources as string literals in the generated JS.
   supported:{'template-literal':false},logLevel:'info',
 })
+const revision = createHash('sha256').update(await readFile(out+'app.js')).digest('hex').slice(0,12)
+await writeFile('../index.html', cleanLines(page).replace('app.js"',`app.js?v=${revision}"`))
 // Only remove obsolete shared chunks produced by esbuild in the portfolio directory.
 const current = new Set(Object.keys(metafile.outputs).map(path => path.split('/').pop()))
 for (const name of await readdir(out)) {

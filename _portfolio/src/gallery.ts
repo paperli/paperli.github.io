@@ -1,12 +1,12 @@
 import {
   BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  PlaneGeometry, SRGBColorSpace,
+  PlaneGeometry, RepeatWrapping, SRGBColorSpace,
 } from 'three'
 import type portfolio from '../content.json'
 import {createGold} from './gold'
 import {createPrint, print} from './poster'
 import {depth, openingWidth, rooms, segments, sides, tour, wallInset, type Chapter, type Room, type Side} from './floor-plan'
-import {installArtistWalls} from './artist-walls'
+import {installArtistWall} from './artist-walls'
 import type {Target} from './immersive-scenes'
 
 export type Destination = Chapter
@@ -134,6 +134,7 @@ export function galleryMaterials() {
       }
     }
   })
+  floor.wrapS = floor.wrapT = RepeatWrapping
   const art = new Map(tour.filter(id=>id!=='Gallery').map(id=>[id,print(id)]))
   const miniatures = new Map(tour.map(id=>[id,print(id,true)]))
   const plans = new Map<number,CanvasTexture>()
@@ -191,13 +192,20 @@ function architecture(group: Group, room: Room, materials: Materials, blockers: 
       const sign = new Mesh(new PlaneGeometry(1.92,.32),materials.signs.get(neighbor.id)!)
       sign.position.set(door,3.28,.012)
       wall.add(sign)
-      const inlay = timber(wall,[openingWidth-.04,.006,.13],[door,.001,.067],0x272533)
-      inlay.material.emissive.set(neighbor.color).multiplyScalar(.68)
     }
     materials.gold.trim(wall,width,0,3.64)
   }
   const floor = timber(group,[room.width,.1,depth],[0,-.05,0],0xf6e5dc)
   floor.material.map = materials.floor
+  // Lay the boards in gallery coordinates so they continue across openings
+  // even where the adjoining rooms differ in width or face opposite ways.
+  const {position,uv} = floor.geometry.attributes
+  const direction = Math.cos(room.yaw)
+  for (let i=0;i<position.count;i++) {
+    const x = room.x + direction*position.getX(i)
+    const z = room.z + direction*position.getZ(i)
+    uv.setXY(i,x/depth,-z/depth)
+  }
   const lid = timber(group,[room.width,.1,depth],[0,height+.05,0],0x211e2c)
   blockers.push(floor,lid)
   for (const z of [-3.25,3.25]) {
@@ -219,11 +227,11 @@ function architecture(group: Group, room: Room, materials: Materials, blockers: 
 // Measurements are in wall-local metres. The diagram can shrink independently
 // of the posters, their captions and the combined selection targets.
 const mapWidth = .95
-const mapHeight = 1.22
-const mapScale = .0142
+const mapHeight = 1.12
+const mapScale = .015
 const mapPrint = .24
-const column = .31
-const row = .392
+const column = .325
+const row = .37
 type PlanPoint = {x:number,z:number}
 
 function floorGuide(right:Group,room:Room,materials:Materials,targets:Target[],
@@ -246,25 +254,22 @@ function floorGuide(right:Group,room:Room,materials:Materials,targets:Target[],
     const destination = rooms[id]
     const x = projectX(destination.z)
     const y = projectY(destination.x)
-    const px = Math.sign(x)*column
-    const py = (Math.abs(y)<.03 ? 0 : Math.sign(y)*row)+.029
-    return {id,destination,x,y,px,py}
+    // The two larger rooms share a column. Stagger their prints opposite
+    // the three smaller rooms, drawing the outer two in toward the plan.
+    const pair = destination.z>depth/2
+    const middle = !pair && Math.abs(y)<.03
+    const px = Math.sign(x)*(pair || middle ? column : .213)
+    const py = .03 + (middle ? 0 : Math.sign(y)*(pair ? row*.55 : row))
+    return {id,destination,x,y,px,py,pair,middle}
   })
 
-  // Bake only two masks for the five rooms. The shader reads the gold
-  // strokes from red, the key from green and the locator symbol from blue.
+  // Two wall orientations share the same gold linework across the five rooms.
   const density = 1600
   const mask = materials.plans.get(sign) ?? canvasMap(mapWidth*density,mapHeight*density,c=>{
     c.translate(c.canvas.width/2,c.canvas.height/2)
     c.scale(density,density)
     c.lineJoin = 'round'
     c.lineCap = 'square'
-    function disc(x:number,y:number,r:number,color:string) {
-      c.beginPath()
-      c.arc(x,y,r,0,Math.PI*2)
-      c.fillStyle = color
-      c.fill()
-    }
     // Bake a soft fringe around the metal for a single texture read in XR.
     c.strokeStyle = '#f00'
     c.shadowBlur = 16
@@ -287,35 +292,29 @@ function floorGuide(right:Group,room:Room,materials:Materials,targets:Target[],
     }
     c.stroke()
     c.lineWidth = .003
-    for (const {x,y,px,py} of stops) {
-      const anchor = Math.sign(x)*.079
+    for (const {x,y,px,py,pair,middle} of stops) {
+      const side = Math.sign(x)
+      const anchor = side*.085
+      const elbow = .145
       c.beginPath()
-      if (Math.abs(py)>row/2) {
-        // Route the 45° bend clear of the middle print and its caption.
-        const bend = Math.sign(py)*.214
-        const elbow = Math.sign(px)*.137
-        c.moveTo(px,-py+(py>0 ? .182 : -.12))
-        c.lineTo(px,-bend)
-        c.lineTo(elbow+Math.sign(px)*Math.abs(bend-y),-bend)
-        c.lineTo(elbow,-y)
+      c.moveTo(anchor,-y)
+      c.lineTo(side*elbow,-y)
+      if (middle || pair) {
+        const end = px-side*mapPrint/2
+        const rise = pair ? Math.sign(y)*.047 : 0
+        if (pair) c.lineTo(side*(elbow+Math.abs(rise)),-y-rise)
+        c.lineTo(end,-y-rise)
       } else {
-        c.moveTo(px,-y)
+        // The top print connects beneath its title, the bottom at its top edge.
+        c.lineTo(px,-y-Math.sign(y)*(Math.abs(px)-elbow))
+        c.lineTo(px,-py+(py>0 ? .186 : -mapPrint/2))
       }
-      c.lineTo(anchor,-y)
       c.stroke()
-      disc(anchor,-y,.007,'#f00')
+      c.beginPath()
+      c.arc(anchor,-y,.007,0,Math.PI*2)
+      c.fillStyle = '#f00'
+      c.fill()
     }
-    c.shadowBlur = 0
-    const legendX = sign*column
-    disc(legendX-.098,0,.017,'#00f')
-    disc(legendX-.098,0,.006,'#0f0')
-    c.fillStyle = '#0f0'
-    c.font = '600 34px "Inter Tight", Arial'
-    c.textAlign = 'center'
-    c.textBaseline = 'middle'
-    c.translate(legendX+.028,0)
-    c.scale(.001,.001)
-    c.fillText('You are here',0,0,188)
   })
   materials.plans.set(sign,mask)
   const face = new Mesh(new PlaneGeometry(mapWidth,mapHeight),materials.gold.decal(mask,0xe2b26c,36))
@@ -378,7 +377,7 @@ export function installRoom(group: Group, room: Room, materials: Materials, targ
   const {front,right,left} = architecture(group,room,materials,blockers)
   const controls: Paint[] = []
   const locate = floorGuide(right,room,materials,targets,controls,navigate,reduced)
-  const artist = room.id==='Gallery' ? installArtistWalls(left,right,targets,content,onContact,reduced) : undefined
+  const artist = room.id==='Gallery' ? installArtistWall(left,targets,content,onContact,reduced) : undefined
   if (artist) {
     controls.push(...artist.controls)
     tour.filter(id=>id!=='Gallery').forEach((id,i)=>{

@@ -9,7 +9,6 @@ export type Room = Point & {
   title: string
   width: number
   yaw: number
-  color: string
   doors: Partial<Record<Side, number>>
 }
 
@@ -18,15 +17,15 @@ export type Room = Point & {
 export const depth = 8.4
 export const openingWidth = 2.12
 export const rooms: Record<Chapter, Room> = {
-  Gallery: {id:'Gallery', title:'Entry', x:0, z:0, width:8.4, yaw:0, color:'#91b7dc',
+  Gallery: {id:'Gallery', title:'Entry', x:0, z:0, width:8.4, yaw:0,
     doors:{rear:2.8, right:2.9}},
-  Principles: {id:'Principles', title:'Principles', x:8.4, z:0, width:8.4, yaw:0, color:'#77bb41',
+  Principles: {id:'Principles', title:'Principles', x:8.4, z:0, width:8.4, yaw:0,
     doors:{left:-2.9, right:2.9}},
-  Gaming: {id:'Gaming', title:'TV × Mobile', x:17.4, z:0, width:9.6, yaw:0, color:'#b0a3ff',
+  Gaming: {id:'Gaming', title:'TV × Mobile', x:17.4, z:0, width:9.6, yaw:0,
     doors:{left:-2.9, rear:-2.5}},
-  VR: {id:'VR', title:'Virtual reality', x:15.6, z:8.4, width:13.2, yaw:Math.PI, color:'#64d8c9',
+  VR: {id:'VR', title:'Virtual reality', x:15.6, z:8.4, width:13.2, yaw:Math.PI,
     doors:{rear:4.3, right:2.65}},
-  Apps: {id:'Apps', title:'Mobile apps', x:2.4, z:8.4, width:13.2, yaw:Math.PI, color:'#ffcf4d',
+  Apps: {id:'Apps', title:'Mobile apps', x:2.4, z:8.4, width:13.2, yaw:Math.PI,
     doors:{left:-2.65, rear:-5.2}},
 }
 export const sides: Side[] = ['front','right','rear','left']
