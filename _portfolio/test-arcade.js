@@ -3,7 +3,7 @@ import {arrival, installations, rooms, sweep} from './src/floor-plan'
 import {createArcade} from './src/vr-arcade'
 import {xr} from './content.json'
 
-function checkSedan(cabin,expect) {
+function checkSedan(object,cabin,expect) {
   // Probe in deck coordinates so turning either seat away from the screen fails.
   const hit = (from,direction,far)=>new Raycaster(
     new Vector3(...from).add(cabin.position),new Vector3(...direction),0,far
@@ -19,9 +19,17 @@ function checkSedan(cabin,expect) {
     for (const z of [-.45,.55]) {
       expect(hit([side*1.3,.68,z],[-side,0,0],.4),'missing side door')
     }
+    // Measure from the outer wall to the upholstery above the armrests.
+    for (const z of [-.33,.03,.47,.79]) {
+      const ray = new Raycaster(new Vector3(side*1.44,cabin.position.y+.68,z),new Vector3(-side,0,0))
+      const [wall] = ray.intersectObject(object)
+      expect(wall && Math.abs(wall.point.x-side*1.32)<.012,'outer door alignment at z='+z)
+      const lining = hit([side*.82,.68,z],[side,0,0],.4)
+      expect(lining && Math.abs(wall.point.distanceTo(lining.point)-.32)<.035,'door thickness at z='+z)
+    }
     // The window line dips below the chord between the two ends. The
     // far edge of the dashboard sweeps back towards both door shoulders.
-    const door = z=>hit([side*1.01,1.25,z],[0,-1,0],.5)?.distance
+    const door = z=>hit([side*1.065,1.25,z],[0,-1,0],.5)?.distance
     expect(door(0)>(door(-.6)+door(.6))/2+.025,'door top lost its curve')
     const cowl = x=>hit([x,.855,-1.05],[0,0,1],.45)?.distance
     expect(cowl(side*.84)>cowl(0)+.1,'windshield base must wrap around the cabin')
@@ -30,6 +38,22 @@ function checkSedan(cabin,expect) {
     const control = side=>hit([side*x,y,0],[0,0,-1],reach)
     expect(control(-1) && !control(1),name+' belongs only on the driver side')
   }
+  // Trace the hood in both directions. The old overlapping cap caused a
+  // visible jump in the shading even where the surface heights nearly met.
+  function checkHood(x,z,dx,dz,count) {
+    let last
+    for (let i=0;i<=count;i++) {
+      const hood=hit([x+i*dx,1.25,z+i*dz],[0,-1,0],.39)
+      expect(hood?.normal && hood.normal.y>.7,'missing dashboard surface')
+      if (last) {
+        expect(Math.abs(hood.distance-last.distance)<.007 &&
+          hood.normal.angleTo(last.normal)<Math.PI/18,'crease in instrument hood')
+      }
+      last=hood
+    }
+  }
+  checkHood(-.79,-.606,.01,0,63)
+  checkHood(-.475,-.7,0,.005,36)
 }
 
 export function check() {
@@ -52,7 +76,7 @@ export function check() {
     expect(Math.abs(min.x+width/2)<.001 && Math.abs(max.x-width/2)<.001 &&
       Math.abs(min.z+depth/2)<.001 && Math.abs(max.z-depth/2)<.001,'footprint differs from floor plan')
     expect(new Box3().setFromObject(seat,true).getSize(new Vector3()).y>1,'missing seat')
-    if (id==='driving') checkSedan(seat,expect)
+    if (id==='driving') checkSedan(object,seat,expect)
 
     // Sample the actual front-facing triangles, including their interpolated UVs.
     const forward = new Vector3(0,0,-1).transformDirection(visor.matrixWorld)

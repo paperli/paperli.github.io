@@ -1,6 +1,6 @@
 import {
   BoxGeometry, BufferGeometry, CatmullRomCurve3, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute,
-  Group, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, Shape, TorusGeometry, TubeGeometry, Vector3,
+  Group, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, Shape, ShapeUtils, TorusGeometry, TubeGeometry, Vector3,
 } from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -68,15 +68,17 @@ function tube(parent:Group, points:Point[], radius:number, material:Material) {
 }
 
 // Loft rounded cross sections to vary the upholstery's width, slope and padding.
-type Section = [y:number, width:number, depth:number, z:number, x?:number]
+type Section = [y:number, width:number, depth:number, z:number, x?:number, pitch?:number]
 function cushion(parent:Group, material:Material, sections:Section[], sides = 24) {
   const positions:number[] = []
   const indices:number[] = []
   const round = (n:number)=>Math.sign(n)*Math.sqrt(Math.abs(n))
-  for (const [y,w,d,z,x=0] of sections) {
+  for (const [y,w,d,z,x=0,pitch=0] of sections) {
+    const sin = Math.sin(pitch), cos = Math.cos(pitch)
     for (let i=0;i<sides;i++) {
       const angle = 2*Math.PI*i/sides
-      positions.push(x+w*.5*round(Math.cos(angle)),y,z+d*.5*round(Math.sin(angle)))
+      const offset = d*.5*round(Math.sin(angle))
+      positions.push(x+w*.5*round(Math.cos(angle)),y-offset*sin,z+offset*cos)
     }
   }
   const last = sides*(sections.length-1)
@@ -212,12 +214,17 @@ function frontSeat(cabin:Group, side:number, materials:Finishes) {
 function driverControls(root:Group, materials:Finishes) {
   const {trim,leather,cloth,rubber,alloy} = materials
   const binnacle = assembly(root,[-seatX,.805,-.547],-.14)
-  block(binnacle,[0,0,0],[.435,.209,.141],trim,.045)
-  block(binnacle,[0,0,.069],[.388,.15,.02],rubber)
+  block(binnacle,[0,0,.065],[.392,.151,.028],rubber,.013)
   plane(binnacle,.36,.12,[0,0,.08],instruments())
 
+  // A tapered boot emerges from the lower dash, supporting the column
+  // without cutting through the speedometer or its frame.
+  const column = assembly(root,[-seatX,0,0],Math.PI/2)
+  cushion(column,trim,[[-.59,.25,.134,-.594],[-.544,.237,.136,-.621],
+    [-.505,.211,.122,-.644],[-.447,.168,.101,-.676],
+    [-.409,.149,.094,-.701],[-.384,.124,.082,-.716]])
   const wheel = assembly(root,[-seatX,.791,-.256],-.33)
-  pin(wheel,[0,0,-.303],[0,0,0],.072,rubber,.042)
+  pin(wheel,[0,-.033,-.161],[0,0,0],.036,rubber,.034)
   for (const s of [-1,1]) {
     pin(wheel,[0,0,-.114],[s*.155,.023,-.1],.009,trim)
     pin(wheel,[s*.107,.015,-.104],[s*.172,.025,-.098],.016,rubber)
@@ -296,65 +303,127 @@ function navigation() {
 function vent(parent:Group, at:Point, width:number, materials:Finishes) {
   const {rubber,alloy,leather} = materials
   const grille = assembly(parent,at)
-  block(grille,[0,0,0],[width,.073,.035],alloy,.014)
-  block(grille,[0,0,.017],[width-.013,.061,.014],rubber,.007)
-  for (const y of [-.01,.01]) block(grille,[0,y,.024],[width-.016,.006,.008],leather,.003)
+  block(grille,[0,0,0],[width,.075,.04],alloy,.01)
+  block(grille,[0,0,.018],[width-.019,.055,.008],rubber,.004)
+  for (const y of [-.01,.01]) block(grille,[0,y,.023],[width-.023,.005,.007],leather,.002)
   block(grille,[0,0,.029],[.023,.015,.011],alloy,.005)
 }
 
-// The window sill starts on the far side of this dashboard profile.
+// The far edge is shared with the windshield. Toward the seats the pad
+// rolls over the instruments and returns to a flat, slightly tilted face.
 export function sedanCowl(x:number) {
   const corner = x**4
-  const cluster = Math.exp(-(((x+seatX)/.237)**4))
+  const u = (x+seatX)/.237
+  const cluster = Math.exp(-(u**4))
   const back = -.944+.23*x*x+.025*corner
-  const front = -.552+.081*corner+.04*cluster
   const top = .904+.042*corner+.052*cluster
-  return {back,front,top}
+  return {back,top}
 }
 
-function dashboard(root:Group, materials:Finishes) {
-  const {trim,leather,rubber,alloy,glass,red} = materials
-  block(root,[0,.348,-.857],[1.97,.581,.145],trim,.039).rotation.x = .049
-  block(root,[0,.606,-.713],[1.916,.237,.32],trim,.064)
-  // Sweep the fascia between the doors. The front of the crash pad curls
-  // around the vents, while its far edge follows the foot of the windscreen.
+function dashSection(x:number) {
+  const {back,top} = sedanCowl(x)
+  const distance = Math.abs(x+seatX)
+  // Keep the screen recess planar and ease its shoulders into the vents.
+  const t = Math.min(1,Math.max(0,(distance-.175)/.132))
+  const hood = 1-t*t*t*(t*(6*t-15)+10)
+  const ventZ = -.508+.056*x*x
+  const face = (y:number)=>ventZ+hood*(-.484-(y-.816)*Math.tan(.14)-ventZ)
+  const brow = .826+.077*hood
+  const lip = face(brow)+.021+.039*hood
+  const crown = top+.014*hood
+  const pad = new Path()
+  pad.moveTo(back,top-.112)
+  pad.bezierCurveTo(back,top-.031,back+.012,top,back+.048,top)
+  pad.lineTo(back+.085,top)
+  pad.bezierCurveTo(back+.139,top,lip-.145,crown,lip-.077,crown)
+  pad.bezierCurveTo(lip-.016,crown,lip,crown-.021,lip,brow+.029)
+  pad.bezierCurveTo(lip,brow+.008,lip-.007,brow,lip-.016,brow)
+  pad.lineTo(face(brow),brow)
+
+  // Adjacent finishes share their boundary vertices, including the inlay
+  // under the readout. The front of the steering boot sits below this band.
+  const band = new Path()
+  band.moveTo(face(brow),brow)
+  band.lineTo(face(.747),.747)
+  band.bezierCurveTo(face(.735),.735,ventZ,.735,ventZ,.716)
+  const edge = new Path()
+  edge.moveTo(ventZ,.716)
+  edge.bezierCurveTo(ventZ+.009,.716,ventZ+.009,.704,ventZ,.704)
+  const apron = new Path()
+  apron.moveTo(ventZ,.704)
+  apron.bezierCurveTo(ventZ,.687,-.553,.704,-.553,.661)
+  apron.lineTo(-.553,.53)
+  apron.quadraticCurveTo(-.553,.483,-.6,.483)
+  apron.lineTo(-.813,.483)
+  apron.quadraticCurveTo(-.873,.483,-.873,.543)
+  apron.bezierCurveTo(-.873,.661,back,top-.19,back,top-.112)
+  return [pad.getPoints(8),band.getPoints(5),edge.getPoints(5),apron.getPoints(5)]
+}
+
+// Each continuous strip uses the same longitudinal samples. In particular
+// the instrument hood and the pad behind it are a single welded surface.
+function moulding(root:Group, materials:Finishes) {
+  const sections = []
+  for (let i=-106;i<=106;i++) {
+    const x = i*.01
+    if (Math.abs(x+seatX)<.33 || i%2===0) sections.push({x,rows:dashSection(x)})
+  }
+  const {trim,leather,rubber,alloy} = materials
+  for (const [layer,material] of [leather,rubber,alloy,trim].entries()) {
+    const positions:number[] = []
+    const indices:number[] = []
+    for (const {x,rows} of sections) {
+      const row = rows[layer]
+      for (const [j,p] of row.entries()) {
+        const k = positions.length/3
+        positions.push(x,p.y,p.x)
+        if (j && k>=row.length) {
+          const a = k-row.length-1
+          indices.push(a,a+1,k-1, k-1,a+1,k)
+        }
+      }
+    }
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position',new Float32BufferAttribute(positions,3))
+    geometry.setIndex(indices)
+    geometry.computeVertexNormals()
+    part(root,geometry,[0,0,0],material)
+  }
+
+  // Solid end cheeks for the free-standing model without the arcade walls.
+  for (const {x,rows} of [sections[0],sections[sections.length-1]]) {
+    const outline = rows.flatMap(row=>row.slice(0,-1))
+    const positions = outline.flatMap(p=>[x,p.y,p.x])
+    const indices = ShapeUtils.triangulateShape(outline,[]).flat()
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position',new Float32BufferAttribute(positions,3))
+    geometry.setIndex(x<0 ? indices : indices.reverse())
+    geometry.computeVertexNormals()
+    part(root,geometry,[0,0,0],trim)
+  }
+
+  // Place the defroster slots on the level section at the base of the glass.
   const fascia = assembly(root,[0,0,0])
   fascia.rotation.z = -Math.PI/2
-  const span = Array.from({length:49},(_,i)=>(i-24)*.04)
-  cushion(fascia,leather,span.map(x=>{
-    const {back,front,top} = sedanCowl(x)
-    return [x,top-.79,front-back,(front+back)/2,-(top+.79)/2]
-  }))
-  // The curved hood shades the gauge without covering the driver readout.
-  cushion(fascia,leather,Array.from({length:25},(_,i)=>{
-    const t = (i-12)/12
-    const crown = 1-t**2
-    return [-seatX+t*.251,.025+.046*crown,.10+.128*crown,
-      -.594+.039*crown,-.855-.08*crown]
-  }))
-  // Follow the pad curvature at a constant depth for the defroster slots.
   for (const side of [-1,1]) {
     const slot:Section[] = []
-    for (let i=0;i<=18;i++) {
-      const x = side*.424+(i-9)*.037
-      const {back,front,top} = sedanCowl(x)
-      const taper = i===0 || i===18 ? .5 : 1
-      slot.push([x,.009,.024*taper,back+.207*(front-back),-top+.004])
+    for (const {x} of sections) {
+      if (x*side<.10 || x*side>.76) continue
+      const {back,top} = sedanCowl(x)
+      const taper = Math.abs(x)===.10 || Math.abs(x)===.76 ? .6 : 1
+      slot.push([x,.006,.02*taper,back+.066,-top+.001])
     }
     cushion(fascia,rubber,slot,12)
   }
-  function wrap(y:number,h:number,d:number,z:number,mat:Material) {
-    cushion(fascia,mat,span.filter((_,i)=>i%2===0).map(x=>{
-      const edge = x*x
-      return [x, h, d*(1-edge*.24), z+edge*.073, -y]
-    }),16)
-  }
-  wrap(.748,.167,.326,-.716,trim)
-  wrap(.764,.104,.058,-.545,rubber)
-  wrap(.709,.012,.024,-.527,alloy)
+}
+
+function dashboard(root:Group, materials:Finishes) {
+  const {trim,rubber,alloy,glass,red} = materials
+  block(root,[0,.348,-.857],[2.12,.581,.145],trim,.039).rotation.x = .049
+  moulding(root,materials)
   for (const s of [-1,1]) {
-    const corner = assembly(root,[s*.808,.766,-.47])
-    corner.rotation.y = -s*.16
+    const corner = assembly(root,[s*.808,.771,-.465])
+    corner.rotation.y = -s*.09
     vent(corner,[0,0,0],.184,materials)
     vent(root,[s*.105,.773,-.494],.187,materials)
   }
@@ -436,50 +505,91 @@ export function doorTop(z:number) {
   return .899 + .16 * ((z+.21)/1.15)**2
 }
 
-function door(root:Group, side:number, materials:Finishes) {
-  const {trim,leather,cloth,alloy,rubber,glass} = materials
+function doorLining(parent:Group, side:number, materials:Finishes) {
+  // Slim the upholstery outwards from the switch panel. Keep all the
+  // hardware on the same mounting plane and at its full size.
+  const liningDepth = .75
+  const root = assembly(parent,[side*.9*(1-liningDepth),0,0])
+  root.scale.x = liningDepth
+  const {trim,leather,alloy,stitching} = materials
   const x = (distance:number)=>side*distance
-  // Sweep sections along the door. The padded shoulder flares inward as
-  // it climbs behind the seat, with the weatherstrip and inlay following it.
+  // The inner lining wraps over the cabinet edge in a single upholstered
+  // roll. Two paths describe its outside edge and the tighter inside bend.
   const panel = assembly(root,[0,0,0],Math.PI/2)
-  const shell:Section[] = [], shoulder:Section[] = [], seal:Section[] = []
-  const insert:Section[] = [], rail:Point[] = []
-  const steps = 28
-  for (let i=0;i<=steps;i++) {
-    const t = i/steps
-    const z = .058-.902*Math.cos(t*Math.PI)
+  const shell:Section[] = [], roll:Section[] = [], insert:Section[] = []
+  const seam:Point[] = []
+  // Turn the dashboard's satin inlay around each corner and ease it up
+  // onto the padded shoulder before the door pull.
+  const rail:Point[] = [
+    [x(.896),.71,-.461],[x(.895),.712,-.438],[x(.895),.73,-.383],
+    [x(.895),.761,-.314],[x(.898),.782,-.246],
+  ]
+  function section(outerZ:number, outerY:number, innerZ:number, innerY:number, width:number) {
+    const dz = outerZ-innerZ, dy = outerY-innerY
+    const centre = 1.077-width/2
+    const z = (outerZ+innerZ)/2, y = (outerY+innerY)/2
+    roll.push([z,width,Math.hypot(dz,dy),-y,x(centre),Math.atan2(dz,dy)])
+    // The seat piping follows the same quarter-turn of the cross section.
+    if (outerZ>-.73) seam.push([x(centre-.42*width),y+.42*dy,z+.42*dz])
+  }
+
+  const corner = .824
+  const belt = Array.from({length:21},(_,i)=>corner-(20-i)*.075)
+  for (const z of [-.844,-.831,-.8,-.76,...belt,.865,.913,.937,.95]) {
     const top = doorTop(z)
     const flare = ((z+.21)/1.15)**2
-    const edge = Math.max(0,(Math.abs(z-.058)-.82)/.082)
-    const rounding = 1-Math.sqrt(Math.max(0,1-edge*edge))
-    const low = .026+.042*rounding
-    const high = top-.028-.067*rounding
-    shell.push([z,.12-.044*rounding,high-low,-(high+low)/2,x(1.02)])
+    const end = Math.max(0,(z-corner)/.126)
+    const low = .026
+    const high = top-.056-.105*end*end
+    shell.push([z,.12,high-low,-(high+low)/2,x(1.02)])
+    if (z>corner) continue
     const height = .145+.05*flare
     const width = .175+.029*flare
     const centre = 1.077-width/2
-    // Let the soft end caps cover the hard panel without coplanar faces.
-    const end = z+.004*rounding*Math.sign(z)
-    shoulder.push([end,width-.106*rounding,height-.105*rounding,
-      -top+height/2+.017*rounding,x(centre+.026*rounding)])
-    if (edge===0) seal.push([z,.024,.011,-top+.002,x(centre+.031)])
-    if (z>-.66 && z<.92) {
+    const nose = Math.max(0,(-z-.76)/.084)**2
+    section(z,top-.055*nose,z,top-height+.036*nose,width-.079*nose)
+    if (z>-.66) {
       const y = top-.76*height
-      const taper = Math.max(0,(Math.abs(z-.13)-.65)/.13)**2
-      insert.push([z,.128-.071*taper,y-.455-.082*taper,
-        -(y+.528)/2-.025*taper,x(.961+.027*taper)])
-      if (z>-.53 && z<.88) {
-        // Turn the tips back into the padded roll.
-        const tuck = z<-.5 || z>.85 ? .014 : 0
-        rail.push([x(centre-.49*width+tuck),y,z])
-      }
+      insert.push([z,.128,y-.455,-(y+.528)/2,x(.961)])
+      if (z>-.21) rail.push([x(centre-.49*width),y,z])
     }
   }
+  const crown = doorTop(corner)
+  for (let i=1;i<=12;i++) {
+    const angle = i*Math.PI/24
+    const run = Math.sin(angle), drop = 1-Math.cos(angle)
+    section(corner+.163*run,crown+.041*run-.15*drop,
+      corner+.034*run,crown-.185+.006*run-.088*drop,.198-.019*drop)
+  }
+  section(.987,.841,.858,.71,.175)
+  section(.987,.738,.856,.627,.17)
+  section(.987,.552,.85,.514,.159)
+  section(.987,.345,.844,.345,.151)
+  section(.987,.181,.838,.181,.146)
+  section(.984,.104,.828,.104,.141)
+  section(.972,.063,.826,.063,.13)
+  section(.949,.027,.835,.027,.107)
+  rail.push([x(.912),.872,.87])
+  insert.push([.883,.125,.414,-.696,x(.961)],[.918,.099,.361,-.691,x(.978)])
   cushion(panel,trim,shell,16)
-  cushion(panel,leather,shoulder)
+  cushion(panel,leather,roll)
   cushion(panel,leather,insert,16)
-  cushion(panel,rubber,seal,12)
+  tube(root,seam,.0028,stitching)
   tube(root,rail,.007,alloy)
+
+  // A radiused sill joins the carpet, the lower pocket and the rear return.
+  cushion(panel,trim,[[-.799,.095,.064,-.089,x(.986)],[-.733,.146,.082,-.093,x(.986)],
+    [.672,.156,.082,-.093,x(.986)],[.823,.153,.094,-.099,x(.992)],
+    [.935,.107,.085,-.101,x(1.013)]],16)
+}
+
+const doorOffset = .10
+
+function door(parent:Group, side:number, materials:Finishes) {
+  const root = assembly(parent,[side*doorOffset,0,0])
+  const {trim,leather,cloth,alloy,rubber,glass} = materials
+  const x = (distance:number)=>side*distance
+  doorLining(root,side,materials)
   block(root,[x(.912),.502,.191],[.159,.119,.944],trim,.047)
   block(root,[x(.912),.556,.385],[.155,.078,.556],leather,.038)
   tube(root,[[x(.91),.719,-.291],[x(.87),.688,-.238],[x(.853),.577,-.15],
@@ -497,8 +607,8 @@ function door(root:Group, side:number, materials:Finishes) {
     block(root,[x(.893),.569,0],[.042,.015,.061],cloth,.005).rotation.x = .15
   }
 
-  // Deep lower bin, speaker grille and door-end latch.
-  block(root,[x(.934),.239,.315],[.142,.186,.851],trim,.046)
+  // Deep lower bin and speaker grille.
+  block(root,[x(.934),.222,.315],[.142,.22,.851],trim,.053)
   block(root,[x(.925),.332,.315],[.089,.013,.749],rubber,.006)
   pin(root,[x(.975),.279,-.279],[x(.911),.279,-.279],.132,leather)
   pin(root,[x(.912),.279,-.279],[x(.901),.279,-.279],.118,rubber)
@@ -506,14 +616,12 @@ function door(root:Group, side:number, materials:Finishes) {
     const h = i*.022
     block(root,[x(.9),.279+h,-.279],[.006,.008,2*Math.sqrt(.011-h*h)],trim,.002)
   }
-  block(root,[x(1.02),.551,.958],[.061,.093,.015],rubber,.007)
-  block(root,[x(1.02),.55,.966],[.037,.023,.009],alloy,.004)
 }
 
 function cockpit(root:Group) {
   const materials = carMaterials()
-  block(root,[0,.034,.0075],[2.125,.068,1.905],materials.trim,.034)
-  block(root,[0,.067,0],[1.994,.027,1.854],materials.rubber,.013)
+  block(root,[0,.034,.0075],[2.265,.068,1.905],materials.trim,.034)
+  block(root,[0,.067,0],[1.994+2*doorOffset,.027,1.854],materials.rubber,.013)
   for (const side of [-1,1]) {
     block(root,[side*seatX,.083,-.304],[.592,.011,.782],materials.trim,.005)
     block(root,[side*seatX,.087,-.304],[.577,.006,.766],materials.rubber,.003)

@@ -135,52 +135,79 @@ function smoothTrim(geometry:BufferGeometry) {
   return joined
 }
 
-// A scooped side panel leaves the controls visible from the aisle.
-// The raised inlay follows the contour from the canopy to the footwell.
+// Trace the quadratic window line between two positions along the cabin.
+function windowLine(path:Shape, start:number, end:number, drop:number) {
+  const y = (z:number)=>deckHeight + doorTop(z) - drop
+  const mid = (start+end)/2
+  path.quadraticCurveTo(mid,2*y(mid)-(y(start)+y(end))/2,end,y(end))
+}
+
+// Continue the window line from the pillar into a rounded return at the
+// back of the seats. The shell, illuminated inlay and liner share this path.
+function doorEdge(path:Shape, drop:number, inset:number) {
+  const start = -.03, end = .806, rear = .99-inset
+  windowLine(path,start,end,drop)
+  const y = deckHeight+doorTop(end)-drop
+  const radius = rear-end
+  path.bezierCurveTo(end+.61*radius,y+.15*radius,
+    rear,y-.18*radius,rear,y-.85*radius)
+}
+
+// The sedan's outer door is part of the same continuous panel as the
+// canopy and windshield pillar. The dental side stays open to the chair.
 function flank(inset: number, thickness: number, driving: boolean) {
   const path = new Shape()
-  const back = 1.23 - inset*.14
+  const back = -1.23 + inset*.14
   const top = 3.16 - inset*.14
   path.moveTo(back,.203)
   path.lineTo(back,3.07)
-  path.quadraticCurveTo(back,top,1.10,top)
-  path.lineTo(.03+inset,top)
-  path.quadraticCurveTo(-.12+inset,top,-.12+inset,3.01)
-  path.lineTo(-.12+inset,2.78)
+  path.quadraticCurveTo(back,top,-1.10,top)
+  path.lineTo(-.03-inset,top)
+  path.quadraticCurveTo(.12-inset,top,.12-inset,3.01)
+  path.lineTo(.12-inset,2.78)
   if (driving) {
-    // A raked, bowed windshield pillar flowing into the front of the door.
-    path.bezierCurveTo(-.12+inset,2.54,.26+inset,1.92,.26+inset,1.42)
-    path.bezierCurveTo(.26+inset,.83,-1.16+inset,.78,-1.16+inset,.42)
+    const drop = .042+inset
+    const sill = deckHeight+doorTop(-.03)-drop
+    path.bezierCurveTo(.12-inset,2.54,-.25-inset,1.92,-.25-inset,1.42)
+    path.bezierCurveTo(-.25-inset,sill+.10,-.205-inset,sill-.008,-.03,sill)
+    doorEdge(path,drop,inset)
+    path.lineTo(.99-inset,.55)
+    path.bezierCurveTo(.99-inset,.398,1.16-inset,.406,1.16-inset,.263)
   } else {
-    path.bezierCurveTo(-.12+inset,2.54,.22+inset,2.52,.22+inset,2.15)
-    path.lineTo(.22+inset,1.27)
-    path.bezierCurveTo(.22+inset,.68,-1.16+inset,.78,-1.16+inset,.42)
+    path.bezierCurveTo(.12-inset,2.54,-.22-inset,2.52,-.22-inset,2.15)
+    path.lineTo(-.22-inset,1.27)
+    path.bezierCurveTo(-.22-inset,.68,1.16-inset,.78,1.16-inset,.42)
   }
-  path.lineTo(-1.16+inset,.203)
+  path.lineTo(1.16-inset,.203)
   path.closePath()
   const geometry = new ExtrudeGeometry(path,{depth:thickness,bevelEnabled:true,
     bevelSize:.018,bevelThickness:.014,bevelSegments:2,curveSegments:driving ? 24 : 12})
-  geometry.translate(0,0,-thickness/2).rotateY(Math.PI/2)
+  geometry.translate(0,0,-thickness/2).rotateY(-Math.PI/2)
   return driving ? smoothTrim(geometry) : geometry
 }
 
-// Build each door skin and seal along the same window line as the cabin.
-// Round the rear corner down into the latch end of the door.
-function doorStrip(width:number, drop:number, height:number, bevel:number) {
+// Line the cabinet wall from the upholstered inner panel to the side inlay.
+// The cap turns down with the liner so there is no freestanding door end.
+function doorLiner(cap:boolean) {
   const path = new Shape()
-  const y = (z:number)=>deckHeight + doorTop(z) - drop
-  const front = -.82, end = .825, rear = .941
-  const control = 2*y((front+end)/2) - (y(front)+y(end))/2
+  const bevel = cap ? .013 : .024
+  const width = cap ? .155 : .16
+  const drop = cap ? .019 : .052
+  const front = -.81
+  const y = (z:number)=>deckHeight+doorTop(z)-drop
   path.moveTo(front,y(front))
-  path.quadraticCurveTo((front+end)/2,control,end,y(end))
-  path.bezierCurveTo(.913,y(end)+.022,rear,y(end)-.016,rear,y(end)-.093)
-  if (height) {
-    path.lineTo(rear-height,y(end)-.093)
-    path.bezierCurveTo(rear-height,y(end)-.016-height,.913,y(end)+.022-height,end,y(end)-height)
-    path.quadraticCurveTo((front+end)/2,control-height,front,y(front)-height)
+  windowLine(path,front,-.03,drop)
+  doorEdge(path,drop,cap ? .023 : .029)
+  if (cap) {
+    path.quadraticCurveTo(.967,y(.806)-.16,.927,y(.806)-.16)
+    path.quadraticCurveTo(.926,y(.806)-.028,.806,y(.806)-.05)
+    windowLine(path,.806,front,drop+.05)
   } else {
-    path.lineTo(rear,deckHeight+bevel)
-    path.lineTo(front,deckHeight+bevel)
+    // Mould the foot light directly into the end of the liner.
+    path.lineTo(.961,.55)
+    path.bezierCurveTo(.961,.382,1.172,.451,1.172,.335)
+    path.lineTo(1.172,deckHeight+.016)
+    path.lineTo(front,deckHeight+.016)
   }
   path.closePath()
   const depth = width-2*bevel
@@ -198,8 +225,8 @@ function windshieldBase() {
   const glassY = displayY - halfHeight
   for (let i=-63;i<=63;i++) {
     const x = i*.02
-    const shoulder = MathUtils.smoothstep(Math.abs(x),.84,1.26)
-    const {back,top} = sedanCowl(MathUtils.clamp(x,-.96,.96))
+    const shoulder = MathUtils.smoothstep(Math.abs(x),.94,1.26)
+    const {back,top} = sedanCowl(MathUtils.clamp(x,-1.06,1.06))
     const baseY = deckHeight + top - .073
     const baseZ = back + .031 + .443*shoulder
     const glassZ = displayZ + radius - Math.sqrt(radius*radius-x*x) - .053
@@ -252,7 +279,7 @@ export function createArcade(experience: Experience, image: Texture) {
   box([w-.04,.036,d-.04],[0,.103,0],light)
   box([w,.112,d],[0,.168,0],trim,.052)
   box([w-.27,.04,d-.18],[0,.222,0],deck)
-  box([w-.23,2.87,.142],[0,1.643,-1.20],trim,.055)
+  box([driving ? 2.53 : w-.23,2.87,.142],[0,1.643,-1.20],trim,.055)
   box([.64,.65,.18],[0,displayY,-1.09],trim,.034)
   if (driving) {
     cabinet.add(new Mesh(windshieldBase(),deck))
@@ -260,45 +287,46 @@ export function createArcade(experience: Experience, image: Texture) {
     for (let i=-7;i<=7;i++) box([.09,1.39,.07],[.16*i,.953,-1.11],rubber)
   }
   const decal = new MeshBasicMaterial({map:artwork(experience,true)})
+  // The sedan uses a thinner shell. Keep the inlay around the door and
+  // the artwork, vents and handles flush with its outer face.
+  const wall = driving ? 1.2795 : 1.334
+  const skins = driving ? [.023,.037,.054] : [.087,.11,.145]
+  const outside = wall + skins[2]/2 + .014
   for (const side of [-1,1]) {
     for (const [inset,thickness,material] of [
-      [0,.087,trim],[.065,.11,light],[.103,.145,shell],
+      [0,skins[0],trim],[.065,skins[1],light],[.103,skins[2],shell],
     ] as const) {
       const panel = new Mesh(flank(inset,thickness,driving),material)
-      panel.position.x = side*1.334
+      panel.position.x = side*wall
       cabinet.add(panel)
     }
-    plane(object,.78,.78,[side*1.423,1.9,-.76],decal).rotation.y = side*Math.PI/2
+    plane(object,.78,.78,[side*(outside+.0025),1.9,-.76],decal).rotation.y = side*Math.PI/2
     for (let i=0;i<5;i++) {
-      box([.023,.047,.53],[side*1.414,1.30-i*.079,-.78],trim)
+      box([.023,.047,.53],[side*(outside-.0065),1.30-i*.079,-.78],trim)
     }
     if (driving) {
-      // Carry each inner door panel out into the cabinet flank. The upper
-      // window channel and flush pull stay visible above the curved inlay.
-      for (const [x,geometry,finish] of [
-        [1.17,doorStrip(.24,.062,0,.026),shell],
-        [1.148,doorStrip(.19,.022,.043,.01),rubber],
-        [1.251,doorStrip(.024,.041,.022,.006),deck],
-      ] as const) {
-        const skin = new Mesh(geometry,finish)
-        skin.position.x = side*x
-        cabinet.add(skin)
+      for (const cap of [false,true]) {
+        const liner = new Mesh(doorLiner(cap),cap ? rubber : trim)
+        liner.position.x = side*(cap ? 1.1805 : 1.19)
+        cabinet.add(liner)
       }
-      const pull = deckHeight+doorTop(.638)-.193
-      box([.026,.076,.246],[side*1.29,pull,.638],trim,.013).rotation.x = -.15
-      box([.032,.036,.218],[side*1.307,pull+.009,.638],deck,.016).rotation.x = -.15
-      box([.208,.19,.242],[side*1.203,.301,1.075],shell,.046)
+      // A flush exterior pull follows the rise of the window on each side.
+      const pull = deckHeight+doorTop(.59)-.224
+      box([.018,.064,.253],[side*(outside-.0065),pull,.59],rubber,.009).rotation.x = -.185
+      box([.022,.038,.213],[side*(outside-.0025),pull+.006,.59],deck,.011).rotation.x = -.185
+      box([.112,.076,.022],[side*1.19,.302,1.193],rubber,.011)
+      box([.086,.043,.016],[side*1.19,.302,1.201],light,.008)
     } else {
       box([.046,.022,2.16],[side*1.12,.243,0],trim)
       box([.017,.014,2.13],[side*1.12,.252,0],light)
       box([.205,.19,.414],[side*1.203,.301,.989],shell,.046)
+      box([.136,.052,.022],[side*1.203,.307,1.197],light)
     }
-    box([.136,.052,.022],[side*1.203,.307,1.197],light)
   }
 
   // The canopy and independent screen share the finish of the side panels.
-  box([2.63,.49,1.49],[0,2.94,-.49],shell,.07)
-  box([2.57,.46,.16],[0,2.939,.222],trim,.043)
+  box([driving ? 2.54 : 2.63,.49,1.49],[0,2.94,-.49],shell,.07)
+  box([driving ? 2.51 : 2.57,.46,.16],[0,2.939,.222],trim,.043)
   box([2.27,.035,.104],[0,2.686,.114],light)
   plane(object,2.40,.40,[0,2.94,.305],new MeshBasicMaterial({map:artwork(experience,false)}))
 
