@@ -2,6 +2,7 @@ import {
   Color, DynamicDrawUsage, ExtrudeGeometry, InstancedMesh, Matrix4, Object3D,
   MeshStandardMaterial, OrthographicCamera, Quaternion, Scene, ShaderMaterial, Shape, Vector3, WebGLRenderer,
 } from 'three'
+import {viewpoint} from './perspective'
 
 // One bevelled screen, repeated along a moving 3D spine. The fragment shader
 // shades the acrylic edges directly so we can draw every fin in a single pass.
@@ -162,6 +163,8 @@ export function sculpture(canvas: HTMLCanvasElement, start: Form) {
   let phase = .35, transition = 1, form = start
   let pointerX = 0, pointerY = 0, x = 0, y = 0
   const projection = new Matrix4()
+  const modelView = new Matrix4()
+  const {eye,view} = viewpoint(()=>{ if (!active) render(0) })
   const current = Array.from({length:count},()=>new Object3D())
   const origin = current.map(()=>new Object3D())
   let active = false, previous = 0
@@ -173,6 +176,11 @@ export function sculpture(canvas: HTMLCanvasElement, start: Form) {
     mesh.rotation.set(.14*sin(phase*.55)+.07*y,.12*cos(phase*.53)+.14*x,.48+.07*sin(phase*.38))
     mesh.scale.setScalar(1)
     mesh.updateMatrix()
+    // Orbit the center so the polished edges change with the viewing angle.
+    camera.position.set(.61*eye.x,.42*eye.y,1).setLength(8)
+    camera.lookAt(0,0,0)
+    camera.updateMatrixWorld()
+    modelView.makeRotationFromQuaternion(camera.quaternion).transpose().multiply(mesh.matrix)
     let extent = 1
     for (let i = 0; i<count; ++i) {
       const obj = current[i]
@@ -187,11 +195,11 @@ export function sculpture(canvas: HTMLCanvasElement, start: Form) {
       obj.updateMatrix()
       mesh.setMatrixAt(i,obj.matrix)
       // Bound the rotating fins in camera space, including intermediate poses.
-      const m = projection.multiplyMatrices(mesh.matrix,obj.matrix).elements
+      const m = projection.multiplyMatrices(modelView,obj.matrix).elements
       const bound = (k:number)=>Math.abs(m[12+k])+.665*Math.abs(m[k])+.875*Math.abs(m[4+k])+.035*Math.abs(m[8+k])
       extent = Math.max(extent,bound(0)/2.92,bound(1)/2.44)
     }
-    mesh.scale.setScalar(1/extent)
+    mesh.scale.setScalar((1+.085*eye.z)/extent)
     mesh.instanceMatrix.needsUpdate = true
     renderer.render(scene,camera)
   }
@@ -217,6 +225,7 @@ export function sculpture(canvas: HTMLCanvasElement, start: Form) {
   })
   resize.observe(canvas)
   return {
+    view,
     point(px:number,py:number) {pointerX=px;pointerY=py},
     select(next: Form,animated:boolean) {
       if (form === next) return

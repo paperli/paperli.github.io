@@ -1,3 +1,4 @@
+import {headTracking} from './tracking'
 import content from '../content.json'
 
 const {mobile, principles, xr} = content
@@ -9,7 +10,6 @@ const motion = matchMedia('(prefers-reduced-motion: reduce)')
 const narrow = matchMedia('(max-width: 759px)')
 const hero = one('.hero')
 const gaming = one('.gaming')
-const gameStage = one('.game-stage')
 const vr = one('.xr')
 const header = one('header')
 const contacts = one('footer nav')
@@ -39,6 +39,36 @@ const state = {principle:0,experience:0,stopped:motion.matches}
 const period = 9000
 let elapsed = 0, last = 0, ticker = 0, heroVisible = true, hover = false, focused = false
 let immersiveActive = false
+let tracking = false
+let trackingControls: ReturnType<typeof headTracking> | undefined
+
+function setupTracking() {
+  const scenes = new Map<Element,()=>{view(x:number,y:number,z:number):void} | undefined>([
+    [formCanvas, ()=>sculpture], [loungeCanvas, ()=>lounge],
+    [headsetCanvas, ()=>headset], [phonesCanvas, ()=>phones],
+  ] as const)
+  const visible = new Set<Element>()
+  let eye = {x:0,y:0,z:0}
+  const observer = new IntersectionObserver(entries=>{
+    for (const entry of entries) {
+      if (entry.isIntersecting) {
+        visible.add(entry.target)
+        scenes.get(entry.target)?.()?.view(eye.x,eye.y,eye.z)
+      } else visible.delete(entry.target)
+    }
+  })
+  scenes.forEach((_,canvas)=>observer.observe(canvas))
+  trackingControls = headTracking(active=>{
+    tracking = active
+    sculpture?.point(0,0)
+    requestLayout()
+  },pose=>{
+    eye = pose
+    for (const [canvas,scene] of scenes) {
+      if (!tracking || visible.has(canvas)) scene()?.view(eye.x,eye.y,eye.z)
+    }
+  })
+}
 
 // Input actions are shared between click, touch and keyboard paths.
 function selectPrinciple(index:number) {
@@ -124,7 +154,7 @@ pager.onpointerleave = ()=>{hover=false;updateMotion()}
 pager.addEventListener('focusin',event=>{focused=(event.target as Element).matches(':focus-visible');updateMotion()})
 pager.addEventListener('focusout',()=>{focused=false;updateMotion()})
 hero.onpointermove = event=>{
-  if (event.pointerType !== 'touch') sculpture?.point(event.clientX/innerWidth*2-1,event.clientY/innerHeight*2-1)
+  if (!tracking && event.pointerType !== 'touch') sculpture?.point(event.clientX/innerWidth*2-1,event.clientY/innerHeight*2-1)
 }
 hero.onpointerleave = ()=>sculpture?.point(0,0)
 tabs.forEach((tab,i)=>{
@@ -180,16 +210,14 @@ function layout(){
   const h = innerHeight
   header.classList.toggle('scrolled',scrollY>35)
   if (!header.contains(document.activeElement) || !document.activeElement?.matches(':focus-visible')) {
-    header.classList.toggle('away',end)
-    header.inert = end
+    header.classList.toggle('away',end && !tracking)
+    header.inert = end && !tracking
     document.body.classList.toggle('links-in-header',!end)
   }
   if (gameRect.top<h && gameRect.bottom>0) {
-    const stageHeight = gameStage.offsetHeight
-    const stickyTop = Math.min(0, h - stageHeight)
-    const start = h * .44
-    const finish = stickyTop - (gameRect.height - stageHeight) * .83
-    const progress = motion.matches ? 1 : clamp((start - gameRect.top) / (start - finish))
+    // Assemble as the room enters, leaving the sticky scroll for exploration.
+    const revealDistance = h * .52
+    const progress = motion.matches ? 1 : clamp(1 - gameRect.top / revealDistance)
     const settle = (start: number, end: number) => {
       const t = clamp((progress - start) / (end - start))
       return t * t * (3 - 2 * t)
@@ -198,8 +226,8 @@ function layout(){
     const screen = settle(.30, .67)
     // Peak just after the picture opens. Light and screen scrub together.
     const flash = settle(.30, .36) * (1 - settle(.36, .56)) ** 2
-    const left = 1 - settle(.33, .84)
-    const right = 1 - settle(.46, 1)
+    const left = 1 - settle(.23, .82)
+    const right = 1 - settle(.32, 1)
     gaming.style.setProperty('--room-scale', String(1.09 - room * .053))
     gaming.style.setProperty('--room-light', String(.59 + room * .41))
     gaming.style.setProperty('--tv-height', String(.025 + screen * .975))
@@ -307,6 +335,7 @@ async function enableImmersiveEntry(xrSystem: XRSystem, entry:HTMLButtonElement)
     let session: XRSession | undefined
     let contactId: string | undefined
     try {
+      trackingControls?.stop()
       session = await xrSystem.requestSession('immersive-vr', {optionalFeatures:['local-floor']})
       immersiveActive = true
       pauseReels()
@@ -352,7 +381,6 @@ async function enableImmersiveEntry(xrSystem: XRSystem, entry:HTMLButtonElement)
   })
 }
 
-setupImmersiveEntry()
 layout()
 railState()
 updateMotion()
@@ -377,6 +405,7 @@ function near(element: HTMLElement, load: () => Promise<void>) {
 if ('WebGL2RenderingContext' in window && formCanvas.getContext('webgl2', {
   alpha:true,antialias:true,powerPreference:'low-power'
 })) {
+  if (isSecureContext && typeof navigator.mediaDevices?.getUserMedia === 'function' && typeof HTMLDialogElement !== 'undefined') setupTracking()
   import('./sculpture').then(({sculpture:create})=>{
     sculpture = create(formCanvas,principles[state.principle].id as Form)
     updateMotion()
@@ -395,3 +424,4 @@ if ('WebGL2RenderingContext' in window && formCanvas.getContext('webgl2', {
     phones = await module.phones(phonesCanvas,devices,videos)
   })
 }
+setupImmersiveEntry()

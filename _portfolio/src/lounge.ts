@@ -6,6 +6,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import type content from '../content.json'
 import {player} from './controllers'
 import {block, furniture} from './furniture'
+import {viewpoint, windowView} from './perspective'
 
 const tvWidth = 3.6
 const tvHeight = tvWidth * 9 / 16
@@ -113,6 +114,7 @@ export async function lounge(canvas: HTMLCanvasElement, prefix: string, gaming: 
   scene.add(group,key,rim,new HemisphereLight(0xfff8f5,0xc28a93,1.62))
 
   let room = 1, screen = 1, left = 0, right = 0, flash = 0
+  const {eye,view} = viewpoint(draw)
   function draw() {
     const {clientWidth: w, clientHeight: h} = canvas
     if (!w || !h || renderer.getContext().isContextLost()) return
@@ -130,6 +132,13 @@ export async function lounge(canvas: HTMLCanvasElement, prefix: string, gaming: 
     camera.position.set(0,tvCenter,distance)
     camera.fov = MathUtils.radToDeg(2 * Math.atan(viewHeight / (2 * distance)))
     camera.setViewOffset(w,h,0,h * (.5 - center),w,h)
+    // Limit the baseline by the nearest sleeve, particularly on tall screens.
+    const floorDepth = tvCenter * distance / (viewHeight * (1 - center))
+    const nearDepth = Math.min(2.88, floorDepth * .81)
+    const travel = nearDepth / (distance - nearDepth)
+    // Focus between the hands and TV so the screen also moves against the hands.
+    windowView(camera,distance * .74,eye.x * viewWidth * travel * (compact ? .105 : .12),
+      eye.y * viewHeight * travel * .081,eye.z * nearDepth * .10)
     assemble(room,screen,compact ? w : 0,flash)
 
     players.forEach((body,i)=>{
@@ -141,8 +150,7 @@ export async function lounge(canvas: HTMLCanvasElement, prefix: string, gaming: 
       const y = compact ? 1 - belowTV * .54 / h : .643
       // Keep the sleeves in front of the nearest visible point on the floor,
       // including tall phones where the lower edge sees well below the table.
-      const floorDepth = tvCenter * distance / (viewHeight * (1 - center))
-      const depth = Math.min(2.88, floorDepth * .81) * (1 - entry * .23)
+      const depth = nearDepth * (1 - entry * .23)
       const scale = depth / distance
       body.visible = entry < 1
       body.position.set(
@@ -167,6 +175,7 @@ export async function lounge(canvas: HTMLCanvasElement, prefix: string, gaming: 
   new ResizeObserver(resize).observe(canvas)
   canvas.addEventListener('webglcontextrestored',resize)
   return {
+    view,
     pose(nextRoom: number, nextScreen: number, nextLeft: number, nextRight: number, nextFlash: number) {
       if (room===nextRoom && screen===nextScreen && left===nextLeft && right===nextRight && flash===nextFlash) return
       room = nextRoom

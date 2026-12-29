@@ -1,0 +1,75 @@
+import {chromium} from 'playwright'
+import {readFile} from 'node:fs/promises'
+import assert from 'node:assert/strict'
+
+// Supply the MediaPipe portrait fixture locally. Never open a real camera.
+const photo = await readFile(process.argv[2] || '.snapshots/portrait.jpg','base64')
+const browser = await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+try {
+  const page = await browser.newPage({viewport:{width:1050,height:740}})
+  page.on('pageerror',console.error)
+  page.on('console',m=>{if(m.type()==='error') console.error(m.text())})
+  const requests = []
+  page.on('request',r=>requests.push(r.url()))
+  await page.addInitScript(src=>{
+    navigator.mediaDevices.getUserMedia = async options=>{
+      if (options.audio!==false) throw Error('Unexpected audio request')
+      const img = new Image()
+      img.src = 'data:image/jpeg;base64,'+src
+      await img.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = 480
+      canvas.height = 360
+      const ctx = canvas.getContext('2d')
+      window.shift = 0
+      setInterval(()=>{
+        ctx.fillStyle = 'white'
+        ctx.fillRect(0,0,480,360)
+        ctx.drawImage(img,window.shift,0,480,480*img.height/img.width)
+      },50)
+      const stream = canvas.captureStream(20)
+      window.track = stream.getVideoTracks()[0]
+      return stream
+    }
+  },photo)
+  await page.goto(process.env.PREVIEW_URL || 'http://127.0.0.1:'+(process.env.PORT||4173)+'/')
+  await page.waitForSelector('#sculpture.ready')
+  await page.waitForTimeout(2100)
+  assert(!requests.some(s=>/wasm|blazeface|vision_bundle/.test(s)))
+  assert(!await page.evaluate(()=>!!window.track))
+  await page.click('#tracking')
+  assert(!await page.evaluate(()=>!!window.track))
+  await page.click('#camera-start')
+
+  await page.waitForFunction(()=>document.querySelector('#tracking.recording') && !document.querySelector('#camera-status').textContent)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  console.log('Calibrated with real BlazeFace inference')
+  for (const id of ['sculpture','lounge','headset','phones']) {
+    const canvas = page.locator('#'+id)
+    await canvas.evaluate(c=>c.scrollIntoView({block:'center',behavior:'instant'}))
+    await page.waitForSelector('#'+id+'.ready')
+    const shot = async x=>{
+      await page.evaluate(x=>window.shift=x,x)
+      await page.waitForTimeout(1100)
+      return canvas.screenshot()
+    }
+    const left = await shot(-78), right = await shot(78)
+    assert(!left.equals(right),id+' should move')
+    console.log(id,'responded')
+  }
+  await page.evaluate(()=>window.shift=600)
+  await page.waitForFunction(()=>document.querySelector('#camera-status').textContent.includes('resume'))
+  await page.click('#tracking')
+  assert.equal(await page.evaluate(()=>window.track.readyState),'ended')
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.reload()
+  await page.waitForTimeout(2200)
+  assert(!await page.evaluate(()=>!!window.track))
+  await page.click('#tracking')
+  await page.click('#camera-start')
+  await page.waitForFunction(()=>window.track?.readyState==='live')
+  await page.click('#tracking')
+  console.log('Face loss, stop, reload and manual restart OK')
+} finally {
+  await browser.close()
+}

@@ -12,6 +12,12 @@ npm run preview
 
 Open [the local portfolio](http://127.0.0.1:4173/). The preview serves the checked-in home page, its assets, and the CV. The project links open the existing public case studies. The rest of the Jekyll site uses its usual build.
 
+## Refresh the shared phone preview
+
+Run `npm run preview:publish` from this directory to build and update the same here.now URL. Ordinary local builds stay local. Only the generated homepage and portfolio assets are uploaded. The CV and case studies link to the live site.
+
+Keep the ignored `.herenow/state.json` private. It stores the site name, version and initial claim credentials. Anonymous updates do not extend the 24-hour lifetime. Claim the preview once before expiry and set `HERENOW_API_KEY` in the publishing environment for updates after claiming. The command stops if the saved state is missing or the remote version has changed.
+
 ## Check the complete GitHub Pages site
 
 After building the portfolio, run the following from the repository root with Ruby and Bundler installed. The Pages test uses the files in `_site` and intercepts all browser requests.
@@ -87,3 +93,19 @@ The gallery samples active input sources each frame, including controllers alrea
 The Quest 3 emulator places the grip axis roughly 45° above the pointer when the pointer is level. A neutral controller should illuminate the front wall at grip height. Check that rolling the right wrist keeps the beam on target, that only the left wrist reveals the guide and that a trigger press over the guide never activates a poster behind it.
 
 `src/immersive.ts` manages the session and controller targeting. `src/floor-plan.ts` defines the walls, openings, sightlines and collision bounds shared by the rooms and maps. `src/gallery.ts`, `src/artist-walls.ts` and `src/poster.ts` build the space and artwork. `src/immersive-scenes.ts` builds the exhibits from `content.json`. The movement in `src/locomotion.ts`, distortion in `src/travel-effect.ts` and flashlight and grip in `src/lamp.ts` adapt Tempest's controls and artwork. The portrait is a painted interpretation of the original portfolio photographs. The tests used the Immersive Web Emulation Runtime with a Quest 3 profile. Physical headset performance and comfort still need verification.
+
+## Head tracking
+
+Select **Head tracking** in the header (the camera icon on smaller screens), then **Start camera**. Approve the browser prompt if it appears and look straight ahead for a moment. Lean left, right, up, down or closer. The four Three.js scenes respond while the text and controls stay in place. The camera stops on **Stop camera**, Escape, page hide, VR entry or 30 seconds without a face. Starting again sets a new center. Reduced motion still disables automatic animation.
+
+Camera input requires a secure context and WebGL 2. The loopback preview works on the development computer. For iPhone Safari, open the site over trusted HTTPS on the phone. Plain HTTP over a LAN IP cannot request the camera.
+
+The site loads MediaPipe Tasks Vision and its WebAssembly runtime from local assets only after the browser grants camera access. The checked-in [BlazeFace short-range model](https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite) uses the eyes to estimate relative position. No microphone, saved frames or server inference are involved.
+
+With the preview running, test real inference in Chrome with a simulated camera. The portrait is a test fixture only and stays in the ignored snapshots directory.
+
+```sh
+mkdir -p .snapshots
+curl -L https://storage.googleapis.com/mediapipe-assets/portrait.jpg -o .snapshots/portrait.jpg
+node test-tracking.mjs
+```

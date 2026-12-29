@@ -1,8 +1,9 @@
 import {
   CanvasTexture, DirectionalLight, ExtrudeGeometry, Group, HemisphereLight, LinearFilter, Mesh,
-  MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera, PlaneGeometry,
-  Scene, Shape, ShapeGeometry, SRGBColorSpace, TextureLoader, VideoTexture, WebGLRenderer,
+  MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera, PlaneGeometry, Quaternion,
+  Scene, Shape, ShapeGeometry, SRGBColorSpace, TextureLoader, Vector3, VideoTexture, WebGLRenderer,
 } from 'three'
+import {viewpoint} from './perspective'
 
 // The phone is one unit wide. Its display has the exact aspect of the reels.
 const height = 1 / .49
@@ -134,7 +135,6 @@ export async function phones(canvas: HTMLCanvasElement, devices: HTMLElement[], 
   const posters = await Promise.all(videos.map(video => loader.loadAsync(video.poster)))
   const renderer = new WebGLRenderer({canvas, alpha: true, antialias: true, powerPreference: 'low-power'})
   const camera = new OrthographicCamera(0, 1, 0, -1, .1, 4000)
-  camera.position.z = 2000
   const scene = new Scene()
   const key = new DirectionalLight(0xfff5e8, 2.7)
   key.position.set(-3, 5, 4)
@@ -145,6 +145,10 @@ export async function phones(canvas: HTMLCanvasElement, devices: HTMLElement[], 
   const model = studioShadow()
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let remaining = devices.map(() => 0)
+  const {eye,view} = viewpoint(schedule)
+  const facing = new Quaternion()
+  const center = new Vector3()
+  const anchor = new Vector3()
   let pending = 0
   function schedule() {
     if (!pending) pending = requestAnimationFrame(draw)
@@ -186,16 +190,28 @@ export async function phones(canvas: HTMLCanvasElement, devices: HTMLElement[], 
       if (motion.matches || Math.abs(target - lift) < .005) lift = target
       else schedule()
       const turn = motion.matches ? 0 : remaining[i]
-      body.scale.setScalar(rect.width * (1 + lift * .014))
-      body.position.set(x, y, 0)
+      // Compose each display around its real play target. The center phone
+      // floats slightly forward, with the two outer phones closer to the
+      // backdrop. Settle the glass face-on when someone watches a reel.
+      const depth = (i === 1 ? .26 : .12) * (1 - lift)
+      body.scale.setScalar(rect.width * (1 + lift * .014 + eye.z * depth * .12))
+      anchor.set(x,y,0).sub(center).applyQuaternion(camera.quaternion).add(center)
+      body.position.copy(anchor)
+      body.position.z += depth * rect.width
       body.rotation.set(
         -.075 * (1 - lift) + turn * .19,
         (.25 - i * .22) * (1 - lift) - turn * 1.15,
         (1 - i) * .032 * (1 - lift) - turn * (.18 + i * .07),
       )
-      shadow.position.set(x + rect.width * .035, y - rect.width * (.025 + lift * .035), -1000)
-      shadow.scale.set(rect.width * Math.cos(body.rotation.y), rect.width, 1)
-      shadow.rotation.z = body.rotation.z
+      const roll = body.rotation.z
+      const width = Math.cos(body.rotation.y)
+      body.quaternion.premultiply(facing.identity().slerp(camera.quaternion, lift))
+      shadow.position.copy(anchor)
+      shadow.position.x += rect.width * .035
+      shadow.position.y -= rect.width * (.025 + lift * .035)
+      shadow.position.z -= rect.width * (.35 + .5 * turn)
+      shadow.scale.set(rect.width * width, rect.width, 1)
+      shadow.rotation.z = roll
       const map = video.readyState >= video.HAVE_CURRENT_DATA ? reel : poster
       if (map !== display.map) {
         if (map === reel) reel.needsUpdate = true
@@ -211,13 +227,19 @@ export async function phones(canvas: HTMLCanvasElement, devices: HTMLElement[], 
     const viewport = canvas.getBoundingClientRect()
     const {width, height} = viewport
     if (!width || !height || renderer.getContext().isContextLost()) return
-    if (camera.right !== width || camera.bottom !== -height) {
+    if (camera.right !== width / 2 || camera.bottom !== -height / 2) {
       renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(1800000 / (width * height))))
       renderer.setSize(width, height, false)
-      camera.right = width
-      camera.bottom = -height
+      camera.right = width / 2
+      camera.left = -camera.right
+      camera.bottom = -height / 2
+      camera.top = -camera.bottom
       camera.updateProjectionMatrix()
     }
+    camera.rotation.set(-eye.y * .10,eye.x * .16,0,'YXZ')
+    center.set(width / 2,-height / 2,0)
+    camera.position.copy(center)
+    camera.translateZ(2000)
     units.forEach(update => update(viewport))
     renderer.render(scene, camera)
     if (!canvas.classList.contains('ready')) canvas.classList.add('ready')
@@ -232,6 +254,7 @@ export async function phones(canvas: HTMLCanvasElement, devices: HTMLElement[], 
   motion.addEventListener('change', schedule)
   draw()
   return {
+    view,
     layout(next: number[]) {
       if (next.some((value, i) => remaining[i] !== value)) {
         remaining = next

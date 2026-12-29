@@ -5,6 +5,7 @@ import {
 } from 'three'
 import type content from '../content.json'
 import {createLab} from './lab'
+import {viewpoint, windowView} from './perspective'
 
 // Trace the same outline for each layer, including the opening for the nose.
 function visorOutline(halfWidth: number, halfHeight: number, corner: number, notch: number, rise: number) {
@@ -102,6 +103,7 @@ export async function headset(canvas: HTMLCanvasElement, prefix: string, xr: typ
       `)
   }
   let reveal = 0
+  const {eye,view} = viewpoint(draw)
 
   function draw() {
     const {lerp, smoothstep, degToRad} = MathUtils
@@ -116,6 +118,14 @@ export async function headset(canvas: HTMLCanvasElement, prefix: string, xr: typ
     const visibleHeight = lerp(closeHeight, wideHeight, reveal)
     const tilt = Math.sin(Math.PI * reveal) * smoothstep(reveal, .16, .48)
     camera.position.set(0, 0, 1.07 + visibleHeight / (2 * halfFov))
+    camera.updateProjectionMatrix()
+    // Ease out of the full-screen projection before exposing the shell's
+    // sides. The convergence plane sits just behind the floating headset.
+    const strength = smoothstep(reveal,.20,.83)
+    const x = eye.x * strength, y = eye.y * strength, z = eye.z * strength
+    const depth = camera.position.z - 1.07
+    windowView(camera,depth + .87,x * Math.min(1.38,depth * .18),
+      y * Math.min(.74,depth * .10),z * depth * .042)
     object.position.y = -reveal * visibleHeight * (short ? .052 : .022)
     object.rotation.set(.115 * tilt, -.29 * tilt, -.10 * tilt)
     visorBlend.value = smoothstep(reveal, .035, .76)
@@ -124,6 +134,7 @@ export async function headset(canvas: HTMLCanvasElement, prefix: string, xr: typ
     renderer.clear()
     if (reveal > 0) {
       lab.pose(aspect, reveal)
+      windowView(lab.camera,4.6,x * Math.min(.56,aspect * .4),y * .30,z * .19)
       renderer.render(lab.scene, lab.camera)
       renderer.clearDepth()
     }
@@ -145,6 +156,7 @@ export async function headset(canvas: HTMLCanvasElement, prefix: string, xr: typ
   canvas.addEventListener('webglcontextrestored',resize)
 
   return {
+    view,
     select(index: number) {
       const map = maps[index]
       screen.map = map

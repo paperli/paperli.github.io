@@ -6,6 +6,7 @@ const {name,role,bio,contacts,principles,gaming,xr,mobile} = JSON.parse(await re
 const prefix = '/assets/portfolio/'
 const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-${name}"></use></svg>`
 const icons = {
+  camera:'M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
   out:'M5 19 19 5M5 5h14v14',
   right:'M3 12h18m-8-8 8 8-8 8',
   left:'M21 12H3m8-8-8 8 8 8',
@@ -76,11 +77,22 @@ const page = `<!DOCTYPE html>
       <strong>${name}</strong><span>${role}</span>
     </a>
     <div class="header-utilities">
-      <button class="xr-enter" id="xr-enter" aria-label="Enter Immersive View" hidden>${icon('headset')}<span>Enter Immersive View</span></button>
+      <button class="xr-enter view-button" id="xr-enter" aria-label="Enter Immersive View" hidden>${icon('headset')}<span>Enter Immersive View</span></button>
+      <button class="view-button" id="tracking" aria-label="Head tracking" aria-haspopup="dialog" hidden>${icon('camera')}<span>Head tracking</span></button>
       <nav aria-label="Contact">${social(false)}</nav>
     </div>
     <div class="xr-status" role="status"></div>
   </header>
+  <dialog id="camera-dialog" aria-labelledby="camera-title" aria-describedby="camera-copy">
+    <h2 id="camera-title">Head tracking</h2>
+    <p id="camera-copy">Face the screen, then lean to look around each 3D scene. Camera frames are processed on this device and never saved or sent.</p>
+    <p id="camera-error" role="alert"></p>
+    <form method="dialog">
+      <button value="cancel" autofocus>Cancel</button>
+      <button type="button" id="camera-start">${icon('camera')}Start camera</button>
+    </form>
+  </dialog>
+  <div id="camera-status" role="status"></div>
   <main>
     <section class="hero" aria-label="Design principles" aria-roledescription="carousel">
       <div class="hero-stage">
@@ -178,6 +190,12 @@ for (const [path,filename,name] of fonts) {
   await writeFile(out+name+'-license.txt',cleanLines(await readFile(`node_modules/${path}/LICENSE`,'utf8')))
 }
 await copyFile('node_modules/three/LICENSE',out+'three-license.txt')
+for (const suffix of ['internal','nosimd_internal']) {
+  for (const ext of ['js','wasm']) {
+    const file = 'vision_wasm_'+suffix+'.'+ext
+    await copyFile('node_modules/@mediapipe/tasks-vision/wasm/'+file,out+file)
+  }
+}
 const {metafile} = await build({
   entryPoints:['src/app.ts'],bundle:true,format:'esm',splitting:true,
   loader:{'.glb':'binary'},
@@ -190,5 +208,5 @@ await writeFile('../index.html', cleanLines(page).replace('app.js"',`app.js?v=${
 // Only remove obsolete shared chunks produced by esbuild in the portfolio directory.
 const current = new Set(Object.keys(metafile.outputs).map(path => path.split('/').pop()))
 for (const name of await readdir(out)) {
-  if (/^(?:chunk|lounge|phones|headset|sculpture|immersive)(?:-[A-Z0-9]{8})?\.js$/.test(name) && !current.has(name)) await unlink(out+name)
+  if (/^(?:chunk|lounge|phones|headset|sculpture|immersive|vision_bundle)(?:-[A-Z0-9]{8})?\.js$/.test(name) && !current.has(name)) await unlink(out+name)
 }
