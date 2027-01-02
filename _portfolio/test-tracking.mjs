@@ -105,6 +105,23 @@ try {
     assert.equal(await page.evaluate(()=>localStorage.getItem('portfolio.headTracking')),'off')
   }
   console.log('Automatic and manual startup preserved a newer opt-out')
+
+  // Both tabs start with tracking off. Repeating that decision must also win.
+  await page.reload()
+  const other = await page.context().newPage()
+  await other.goto(page.url())
+  await other.click('#tracking')
+  assert(await other.isChecked('#camera-remember'))
+  await page.route('**/blazeface.tflite',async route=>{
+    await other.click('#camera-close')
+    await route.continue()
+  },{times:1})
+  await page.click('#tracking')
+  await page.click('#camera-start')
+  await calibrated()
+  await other.close()
+  assert.equal(await page.evaluate(()=>localStorage.getItem('portfolio.headTracking')),'off')
+  console.log('A repeated opt-out in another tab also takes precedence')
 } finally {
   await browser.close()
 }

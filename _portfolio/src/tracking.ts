@@ -23,16 +23,24 @@ export function headTracking(change:(active:boolean)=>void, view:(pose:Pose)=>vo
   let session:AbortController | undefined
 
   const key = 'portfolio.headTracking'
+  const revisionKey = key+'.revision'
+  function read(name:string) {
+    try { return localStorage.getItem(name) } catch { return null }
+  }
   function preference() {
-    try {
-      const saved = localStorage.getItem(key)
-      return saved==='on' || saved==='off' ? saved : null
-    } catch { return null }
+    const saved = read(key)
+    return saved==='on' || saved==='off' ? saved : null
   }
   function save(choice:'on'|'off'|null) {
     try {
-      if (choice) localStorage.setItem(key,choice)
-      else localStorage.removeItem(key)
+      if (choice) {
+        localStorage.setItem(key,choice)
+        // Reaffirming the same choice in another tab is a new decision too.
+        localStorage.setItem(revisionKey,crypto.randomUUID())
+      } else {
+        localStorage.removeItem(key)
+        localStorage.removeItem(revisionKey)
+      }
     } catch { /* The current visit still works without storage. */ }
   }
   function show(message='') {
@@ -76,6 +84,8 @@ export function headTracking(change:(active:boolean)=>void, view:(pose:Pose)=>vo
   }
   async function begin(signal:AbortSignal,saveOnSuccess:boolean) {
     const previousChoice = preference()
+    const revision = read(revisionKey)
+    const unchanged = ()=>preference()===previousChoice && read(revisionKey)===revision
     const video = document.createElement('video')
     video.muted = video.playsInline = true
     let detector:Awaited<ReturnType<typeof loadDetector>> | undefined
@@ -89,7 +99,7 @@ export function headTracking(change:(active:boolean)=>void, view:(pose:Pose)=>vo
     function fail(message:string) {
       if (signal.aborted) return
       stop()
-      if (previousChoice==='on' && preference()==='on') save(null)
+      if (previousChoice==='on' && unchanged()) save(null)
       if (!document.hidden) show(message)
     }
     try {
@@ -115,7 +125,7 @@ export function headTracking(change:(active:boolean)=>void, view:(pose:Pose)=>vo
       clearTimeout(timeout)
       if (signal.aborted) return detector.close()
       // Permission and model loading can outlast a newer choice in another tab.
-      if (saveOnSuccess && preference()===previousChoice) save('on')
+      if (saveOnSuccess && unchanged()) save('on')
 
       let center:Pose | undefined
       let target = neutral()
