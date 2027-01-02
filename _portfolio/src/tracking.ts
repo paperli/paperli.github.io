@@ -75,6 +75,7 @@ export function headTracking(change:(active:boolean)=>void, view:(pose:Pose)=>vo
     stop()
   }
   async function begin(signal:AbortSignal,saveOnSuccess:boolean) {
+    const previousChoice = preference()
     const video = document.createElement('video')
     video.muted = video.playsInline = true
     let detector:Awaited<ReturnType<typeof loadDetector>> | undefined
@@ -88,7 +89,7 @@ export function headTracking(change:(active:boolean)=>void, view:(pose:Pose)=>vo
     function fail(message:string) {
       if (signal.aborted) return
       stop()
-      if (preference()==='on') save(null)
+      if (previousChoice==='on' && preference()==='on') save(null)
       if (!document.hidden) show(message)
     }
     try {
@@ -113,8 +114,8 @@ export function headTracking(change:(active:boolean)=>void, view:(pose:Pose)=>vo
       detector = await loadDetector()
       clearTimeout(timeout)
       if (signal.aborted) return detector.close()
-      // An automatic start must not overwrite a newer choice from another tab.
-      if (saveOnSuccess) save('on')
+      // Permission and model loading can outlast a newer choice in another tab.
+      if (saveOnSuccess && preference()===previousChoice) save('on')
 
       let center:Pose | undefined
       let target = neutral()

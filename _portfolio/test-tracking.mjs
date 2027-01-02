@@ -86,16 +86,25 @@ try {
   assert(!await page.evaluate(()=>!!window.track || document.querySelector('#camera-dialog').open))
   console.log('Face loss, stop, manual restart, remembered auto-start and opt-out OK')
 
-  // Simulate a newer choice from another window while automatic startup is pending.
-  await page.evaluate(()=>localStorage.setItem('portfolio.headTracking','on'))
-  await page.route('**/blazeface.tflite',async route=>{
-    await page.evaluate(()=>localStorage.setItem('portfolio.headTracking','off'))
-    await route.continue()
-  },{times:1})
-  await page.reload()
-  await calibrated()
-  assert.equal(await page.evaluate(()=>localStorage.getItem('portfolio.headTracking')),'off')
-  console.log('Automatic startup preserved a newer opt-out')
+  // Simulate a newer choice from another window while the detector loads.
+  for (const automatic of [true,false]) {
+    await page.evaluate(auto=>{
+      if (auto) localStorage.setItem('portfolio.headTracking','on')
+      else localStorage.removeItem('portfolio.headTracking')
+    },automatic)
+    await page.route('**/blazeface.tflite',async route=>{
+      await page.evaluate(()=>localStorage.setItem('portfolio.headTracking','off'))
+      await route.continue()
+    },{times:1})
+    await page.reload()
+    if (!automatic) {
+      await page.check('#camera-remember')
+      await page.click('#camera-start')
+    }
+    await calibrated()
+    assert.equal(await page.evaluate(()=>localStorage.getItem('portfolio.headTracking')),'off')
+  }
+  console.log('Automatic and manual startup preserved a newer opt-out')
 } finally {
   await browser.close()
 }
