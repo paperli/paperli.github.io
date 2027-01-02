@@ -10,6 +10,7 @@ async function open(browser, options={}) {
   page.on('pageerror',e=>failures.push(e.message))
   page.on('response',r=>{if(r.status()>=400) failures.push(r.status()+' '+r.url())})
   await page.goto(url)
+  if (await page.locator('#camera-dialog[open]').count()) await page.click('#camera-close')
   return page
 }
 const delay = (page)=>page.waitForTimeout(150)
@@ -135,6 +136,69 @@ async function exercise(page,render3d) {
   const images=await page.locator('img').evaluateAll(list=>list.filter(el=>!el.naturalWidth).map(el=>el.src))
   assert.deepEqual(images,[])
 }
+async function checkCameraPrompt(browser) {
+  const page=await browser.newPage({viewport:{width:320,height:568}})
+  page.on('pageerror',error=>failures.push(error.message))
+  await page.addInitScript(()=>{
+    window.cameraRequests=0
+    navigator.mediaDevices.getUserMedia=async ()=>{
+      window.cameraRequests++
+      throw new DOMException('Blocked','NotAllowedError')
+    }
+  })
+  await page.goto(url)
+  const dialog=page.locator('#camera-dialog')
+  const remember=page.locator('#camera-remember')
+  const trigger=page.locator('#tracking')
+  await dialog.waitFor()
+  assert(!await remember.isChecked())
+  assert(await dialog.evaluate(el=>el.contains(document.activeElement) && el.scrollWidth===el.clientWidth))
+  assert(await dialog.evaluate(el=>{
+    const panel=getComputedStyle(el)
+    const backdrop=getComputedStyle(el,'::backdrop')
+    return el.offsetWidth<innerWidth && el.offsetHeight<innerHeight && panel.boxShadow!=='none' &&
+      backdrop.backgroundColor==='rgba(25, 25, 23, 0.28)' && backdrop.backdropFilter==='blur(4px)'
+  }),'The compact panel keeps its shadow over a translucent, blurred backdrop')
+  assert(await page.locator('.landscape').evaluate(el=>el.getAnimations().length>0))
+  await page.keyboard.press('Tab')
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'camera-close')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('#tracking.highlight')
+  assert(await trigger.evaluate(el=>el===document.activeElement))
+  assert.equal(await page.evaluate(()=>window.cameraRequests),0)
+  await page.reload()
+  await dialog.waitFor()
+  await remember.check()
+  await page.click('#camera-close')
+  await page.reload()
+  assert(!await dialog.evaluate(el=>el.open))
+  assert.equal(await page.evaluate(()=>window.cameraRequests),0)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await trigger.click()
+  assert(await remember.isChecked())
+  assert(await page.locator('.landscape').evaluate(el=>!el.getAnimations().length))
+  await remember.uncheck()
+  await page.setViewportSize({width:568,height:320})
+  await page.click('#camera-start')
+  await page.waitForSelector('#camera-error:not(:empty)')
+  assert.match(await page.locator('#camera-error').textContent(),/Allow/)
+  for (const [width,height] of [[568,320],[844,390],[932,430]]) {
+    await page.setViewportSize({width,height})
+    assert(await dialog.evaluate(el=>el.scrollHeight===el.clientHeight),'Camera error fits '+width+'×'+height)
+  }
+  assert.equal(await page.evaluate(()=>window.cameraRequests),1)
+  await page.reload()
+  await dialog.waitFor()
+  assert.equal(await page.evaluate(()=>window.cameraRequests),0)
+  await page.evaluate(()=>localStorage.setItem('portfolio.headTracking','on'))
+  await page.reload()
+  await page.waitForSelector('#camera-error:not(:empty)')
+  assert.equal(await page.evaluate(()=>window.cameraRequests),1)
+  await page.reload()
+  await dialog.waitFor()
+  assert.equal(await page.evaluate(()=>window.cameraRequests),0,'Do not repeat failed automatic camera requests')
+  await page.close()
+}
 async function checkImmersiveEntry(browser) {
   const page=await browser.newPage({viewport:{width:1280,height:720}})
   page.setDefaultTimeout(8000)
@@ -148,6 +212,7 @@ async function checkImmersiveEntry(browser) {
     Object.defineProperty(navigator,'xr',{value:xr})
   })
   await page.goto(url)
+  await page.click('#camera-close')
   const hint=page.locator('.xr-hint')
   const entry=page.locator('#xr-enter')
   const setSupport=async supported=>page.evaluate(value=>{
@@ -159,12 +224,17 @@ async function checkImmersiveEntry(browser) {
   await page.evaluate(()=>window.resolveVR(true))
   await entry.waitFor()
   assert(await hint.isHidden())
+  await page.setViewportSize({width:320,height:568})
+  await page.locator('#tracking').click({trial:true})
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth))
+  await page.setViewportSize({width:1280,height:720})
   await setSupport(false)
   await hint.waitFor()
   assert(await entry.isHidden())
   await page.getByRole('button',{name:'Dismiss VR headset note'}).press('Enter')
   assert(await hint.isHidden())
   await page.reload()
+  await page.click('#camera-close')
   await page.waitForFunction(()=>window.resolveVR)
   await page.evaluate(()=>window.resolveVR(false))
   assert(await hint.isHidden())
@@ -212,6 +282,8 @@ try {
   console.log('Controller grip, finger poses, rigid lamp, pointer and fallback OK')
   await checkModel(browser,'arcade')
   console.log('VR cabinets, curved displays, image orientation and walking boundaries OK')
+  await checkCameraPrompt(browser)
+  console.log('Head tracking welcome, dismissal, remembered choice and camera denial OK')
   await checkImmersiveEntry(browser)
   const page=await open(browser,{reducedMotion:'reduce'})
   assert.equal(await page.locator('.label use[href="#i-big-blocks"]').count(),2)

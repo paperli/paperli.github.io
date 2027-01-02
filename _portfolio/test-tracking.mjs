@@ -6,12 +6,13 @@ import assert from 'node:assert/strict'
 const photo = await readFile(process.argv[2] || '.snapshots/portrait.jpg','base64')
 const browser = await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try {
-  const page = await browser.newPage({viewport:{width:1050,height:740}})
+  const context = await browser.newContext({viewport:{width:1050,height:740}})
+  const page = await context.newPage()
   page.on('pageerror',console.error)
   page.on('console',m=>{if(m.type()==='error') console.error(m.text())})
   const requests = []
   page.on('request',r=>requests.push(r.url()))
-  await page.addInitScript(src=>{
+  await context.addInitScript(src=>{
     navigator.mediaDevices.getUserMedia = async options=>{
       if (options.audio!==false) throw Error('Unexpected audio request')
       const img = new Image()
@@ -37,11 +38,11 @@ try {
   await page.waitForTimeout(2100)
   assert(!requests.some(s=>/wasm|blazeface|vision_bundle/.test(s)))
   assert(!await page.evaluate(()=>!!window.track))
-  await page.click('#tracking')
-  assert(!await page.evaluate(()=>!!window.track))
+  await page.waitForSelector('#camera-dialog[open]')
   await page.click('#camera-start')
 
-  await page.waitForFunction(()=>document.querySelector('#tracking.recording') && !document.querySelector('#camera-status').textContent)
+  const calibrated = ()=>page.waitForFunction(()=>document.querySelector('#tracking.recording') && !document.querySelector('#camera-status').textContent)
+  await calibrated()
   await page.emulateMedia({reducedMotion:'reduce'})
   console.log('Calibrated with real BlazeFace inference')
   for (const id of ['sculpture','lounge','headset','phones']) {
@@ -65,11 +66,63 @@ try {
   await page.reload()
   await page.waitForTimeout(2200)
   assert(!await page.evaluate(()=>!!window.track))
+  await page.waitForSelector('#camera-dialog[open]')
+  await page.click('#camera-close')
+  await page.click('#tracking')
+  await page.check('#camera-remember')
+  await page.click('#camera-start')
+  await calibrated()
+  await page.reload()
+  await calibrated()
+  assert.equal(await page.evaluate(()=>window.track.readyState),'live')
+  assert(!await page.locator('#camera-dialog').evaluate(el=>el.open))
+  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide')))
+  assert.equal(await page.evaluate(()=>window.track.readyState),'ended')
+  await page.click('#tracking')
+  assert(await page.isChecked('#camera-remember'),'Keep the saved choice after suspension')
+  await page.click('#camera-start')
+  await calibrated()
+  await page.click('#tracking')
+  await page.reload()
+  assert(!await page.evaluate(()=>!!window.track || document.querySelector('#camera-dialog').open))
+  console.log('Face loss, stop, manual restart, remembered auto-start and opt-out OK')
+
+  // Simulate a newer choice from another window while the detector loads.
+  for (const automatic of [true,false]) {
+    await page.evaluate(auto=>{
+      if (auto) localStorage.setItem('portfolio.headTracking','on')
+      else localStorage.removeItem('portfolio.headTracking')
+    },automatic)
+    await page.route('**/blazeface.tflite',async route=>{
+      await page.evaluate(()=>localStorage.setItem('portfolio.headTracking','off'))
+      await route.continue()
+    },{times:1})
+    await page.reload()
+    if (!automatic) {
+      await page.check('#camera-remember')
+      await page.click('#camera-start')
+    }
+    await calibrated()
+    assert.equal(await page.evaluate(()=>localStorage.getItem('portfolio.headTracking')),'off')
+  }
+  console.log('Automatic and manual startup preserved a newer opt-out')
+
+  // Both tabs start with tracking off. Repeating that decision must also win.
+  await page.reload()
+  const other = await context.newPage()
+  await other.goto(page.url())
+  await other.click('#tracking')
+  assert(await other.isChecked('#camera-remember'))
+  await page.route('**/blazeface.tflite',async route=>{
+    await other.click('#camera-close')
+    await route.continue()
+  },{times:1})
   await page.click('#tracking')
   await page.click('#camera-start')
-  await page.waitForFunction(()=>window.track?.readyState==='live')
-  await page.click('#tracking')
-  console.log('Face loss, stop, reload and manual restart OK')
+  await calibrated()
+  await other.close()
+  assert.equal(await page.evaluate(()=>localStorage.getItem('portfolio.headTracking')),'off')
+  console.log('A repeated opt-out in another tab also takes precedence')
 } finally {
   await browser.close()
 }

@@ -83,14 +83,22 @@ const page = `<!DOCTYPE html>
     </div>
     <div class="xr-status" role="status"></div>
   </header>
-  <dialog id="camera-dialog" aria-labelledby="camera-title" aria-describedby="camera-copy">
-    <h2 id="camera-title">Head tracking</h2>
-    <p id="camera-copy">Face the screen, then lean to look around each 3D scene. Camera frames are processed on this device and never saved or sent.</p>
+  <dialog id="camera-dialog" aria-labelledby="camera-title" aria-describedby="camera-copy camera-error">
+    <svg class="landscape" viewBox="0 0 96 72" aria-hidden="true">
+      <clipPath id="landscape-frame"><rect x="2" y="2" width="92" height="68" rx="12"/></clipPath>
+      <g clip-path="url(#landscape-frame)">
+        <circle cx="67" cy="21" r="8" fill="#c6f594"/>
+        <path class="ridge" fill="#54874c" d="M-8 63 22 36Q26 32 30 36L48 52 65 38Q69 35 73 38L104 61V76H-8Z"/>
+        <path class="peak" fill="#a2df70" d="M-8 69 30 28Q34 24 38 28L82 76H-8Z"/>
+      </g>
+      <rect x="2" y="2" width="92" height="68" rx="12" fill="none" stroke="currentColor" stroke-width="3"/>
+    </svg>
+    <h2 id="camera-title" tabindex="-1" autofocus>Head tracking</h2>
+    <button type="button" id="camera-close" aria-label="Close">${icon('close')}</button>
+    <p id="camera-copy">Lean left or right to look around in 3D.<br>Camera video stays on your device.</p>
     <p id="camera-error" role="alert"></p>
-    <form method="dialog">
-      <button value="cancel" autofocus>Cancel</button>
-      <button type="button" id="camera-start">${icon('camera')}Start camera</button>
-    </form>
+    <button type="button" id="camera-start">${icon('camera')}Turn on head tracking</button>
+    <label><input type="checkbox" id="camera-remember">Remember my choice</label>
   </dialog>
   <div id="camera-status" role="status"></div>
   <main>
