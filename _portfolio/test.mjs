@@ -153,6 +153,12 @@ async function checkCameraPrompt(browser) {
   await dialog.waitFor()
   assert(!await remember.isChecked())
   assert(await dialog.evaluate(el=>el.contains(document.activeElement) && el.scrollWidth===el.clientWidth))
+  assert(await dialog.evaluate(el=>{
+    const panel=getComputedStyle(el)
+    const backdrop=getComputedStyle(el,'::backdrop')
+    return el.offsetWidth<innerWidth && el.offsetHeight<innerHeight && panel.boxShadow!=='none' &&
+      backdrop.backgroundColor==='rgba(0, 0, 0, 0)' && backdrop.backgroundImage==='none' && backdrop.backdropFilter==='none'
+  }),'Only the panel casts a shadow, with no fullscreen shade or blur')
   assert(await page.locator('.landscape').evaluate(el=>el.getAnimations().length>0))
   await page.keyboard.press('Tab')
   assert.equal(await page.evaluate(()=>document.activeElement.id),'camera-close')
@@ -176,7 +182,10 @@ async function checkCameraPrompt(browser) {
   await page.click('#camera-start')
   await page.waitForSelector('#camera-error:not(:empty)')
   assert.match(await page.locator('#camera-error').textContent(),/Allow/)
-  assert(await dialog.evaluate(el=>el.scrollHeight===el.clientHeight))
+  for (const [width,height] of [[568,320],[844,390],[932,430]]) {
+    await page.setViewportSize({width,height})
+    assert(await dialog.evaluate(el=>el.scrollHeight===el.clientHeight),'Camera error fits '+width+'×'+height)
+  }
   assert.equal(await page.evaluate(()=>window.cameraRequests),1)
   await page.reload()
   await dialog.waitFor()

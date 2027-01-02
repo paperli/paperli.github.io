@@ -585,16 +585,14 @@ body.links-in-header footer nav:focus-within .contact {opacity:1;transform:none}
 #tracking.recording .icon {color:#a2df70;stroke:none;width:14px;height:14px;background:currentColor;border-radius:3px}
 :root:has(#camera-dialog[open]) {overflow:hidden}
 #camera-dialog {
-  width:min(400px,calc(100% - 32px));max-height:calc(100dvh - 32px);
-  padding:16px 8px 8px;border:0;background:transparent;color:var(--paper);
-  text-align:center;overscroll-behavior:contain
+  width:min(384px,calc(100% - 40px));max-height:calc(100dvh - 32px);
+  padding:36px clamp(16px,5vw,32px) 20px;border:0;border-radius:28px;
+  background:var(--ink);color:var(--paper);text-align:center;overscroll-behavior:contain;
+  box-shadow:0 4px 12px rgb(25 25 23/.12),0 20px 50px -8px rgb(25 25 23/.3)
 }
-#camera-dialog::backdrop {
-  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
-  background:radial-gradient(circle max(34.4vw,45vh) at 50% 39%,rgb(0 0 0/.9) 51.8%,rgb(0 0 0/.75))
-}
+#camera-dialog::backdrop {background:transparent}
 #camera-close {
-  position:absolute;top:8px;right:8px;width:44px;height:44px;
+  position:absolute;top:12px;right:12px;width:44px;height:44px;
   border-radius:50%;background:#ffffff1a;font-size:23px
 }
 #camera-dialog :focus-visible {outline-color:#a2df70}
@@ -617,18 +615,20 @@ body.links-in-header footer nav:focus-within .contact {opacity:1;transform:none}
   #camera-start:hover {background:#dcf6c5}
   #camera-close:hover {background:#ffffff30}
 }
-@media(max-height:420px) {
-  #camera-dialog {padding-block:8px}
+@media(max-height:480px) {
+  #camera-dialog {padding-block:16px 10px;border-radius:22px}
   .landscape {width:68px;margin:0 auto 14px}
   #camera-title {font-size:28px}
   #camera-copy {margin-top:8px}
   #camera-start {margin:16px auto 0}
 }
-@media(max-height:370px) {
+@media(max-height:375px) {
   #camera-dialog:has(#camera-error:not(:empty)) .landscape {display:none}
   #camera-dialog:has(#camera-error:not(:empty)) h2 {margin-top:8px}
 }
-@media(max-width:319px) {
+@media(max-width:340px) {
+  #camera-dialog {width:calc(100% - 32px);padding-inline:12px}
+  #camera-copy {font-size:15px}
   #camera-start {padding-inline:16px}
 }
 @keyframes landscape-tilt {
@@ -649,18 +649,18 @@ body.links-in-header footer nav:focus-within .contact {opacity:1;transform:none}
 }
 @keyframes tracking-highlight {50% {box-shadow:0 0 0 4px var(--accent)}}
 @media(prefers-reduced-motion:no-preference) {
-  #camera-dialog,#camera-dialog::backdrop {
-    opacity:0;transition:opacity .42s,overlay .42s allow-discrete,display .42s allow-discrete
+  #camera-dialog {
+    opacity:0;transition:opacity .24s,overlay .24s allow-discrete,display .24s allow-discrete
   }
-  #camera-dialog[open],#camera-dialog[open]::backdrop {opacity:1}
+  #camera-dialog[open] {opacity:1}
   @starting-style {
-    #camera-dialog[open],#camera-dialog[open]::backdrop {opacity:0}
+    #camera-dialog[open] {opacity:0}
   }
   .landscape {animation:landscape-tilt 4.8s ease-in-out infinite}
   .landscape .ridge {--shift:3px}
   .landscape .peak {--shift:-6px}
   .landscape path {animation:landscape-shift 4.8s ease-in-out infinite}
-  #tracking.highlight {animation:tracking-pop .65s ease-in-out .38s}
+  #tracking.highlight {animation:tracking-pop .65s ease-in-out .22s}
 }
 @media(prefers-reduced-motion:reduce) {
   #tracking.highlight {animation:tracking-highlight .8s}
