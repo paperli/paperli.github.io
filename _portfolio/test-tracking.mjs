@@ -6,12 +6,13 @@ import assert from 'node:assert/strict'
 const photo = await readFile(process.argv[2] || '.snapshots/portrait.jpg','base64')
 const browser = await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try {
-  const page = await browser.newPage({viewport:{width:1050,height:740}})
+  const context = await browser.newContext({viewport:{width:1050,height:740}})
+  const page = await context.newPage()
   page.on('pageerror',console.error)
   page.on('console',m=>{if(m.type()==='error') console.error(m.text())})
   const requests = []
   page.on('request',r=>requests.push(r.url()))
-  await page.addInitScript(src=>{
+  await context.addInitScript(src=>{
     navigator.mediaDevices.getUserMedia = async options=>{
       if (options.audio!==false) throw Error('Unexpected audio request')
       const img = new Image()
@@ -108,7 +109,7 @@ try {
 
   // Both tabs start with tracking off. Repeating that decision must also win.
   await page.reload()
-  const other = await page.context().newPage()
+  const other = await context.newPage()
   await other.goto(page.url())
   await other.click('#tracking')
   assert(await other.isChecked('#camera-remember'))
