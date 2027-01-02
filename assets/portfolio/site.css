@@ -588,7 +588,7 @@ body.links-in-header footer nav:focus-within .contact {opacity:1;transform:none}
   width:min(384px,calc(100% - 40px));max-height:calc(100dvh - 32px);
   padding:36px clamp(16px,5vw,32px) 20px;border:0;border-radius:28px;
   background:var(--ink);color:var(--paper);text-align:center;overscroll-behavior:contain;
-  box-shadow:0 4px 12px rgb(25 25 23/.12),0 20px 50px -8px rgb(25 25 23/.3)
+  box-shadow:0 6px 18px rgb(25 25 23/.24),0 24px 60px -6px rgb(25 25 23/.46)
 }
 #camera-dialog::backdrop {background:transparent}
 #camera-close {
