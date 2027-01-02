@@ -583,18 +583,88 @@ body.links-in-header footer nav:focus-within .contact {opacity:1;transform:none}
 #tracking {background:var(--paper);color:var(--ink);border:1px solid #bdbcb6}
 #tracking.recording {background:var(--ink);color:white;border-color:var(--ink)}
 #tracking.recording .icon {color:#a2df70;stroke:none;width:14px;height:14px;background:currentColor;border-radius:3px}
+:root:has(#camera-dialog[open]) {overflow:hidden}
 #camera-dialog {
-  width:min(390px,90vw);padding:26px;border:0;border-radius:24px;
-  color:var(--ink);background:var(--paper);box-shadow:0 14px 65px #16140e26
+  width:min(400px,calc(100% - 32px));max-height:calc(100dvh - 32px);
+  padding:16px 8px 8px;border:0;background:transparent;color:var(--paper);
+  text-align:center;overscroll-behavior:contain
 }
-#camera-dialog::backdrop {background:#18171359;backdrop-filter:blur(5px)}
-#camera-dialog h2 {margin:0;font-size:28px;letter-spacing:-.04em;font-weight:600}
-#camera-dialog p:not(:empty) {margin-top:12px;line-height:1.45;font-weight:450}
-#camera-dialog form {display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:24px}
-#camera-dialog button {min-height:44px;font-size:15px}
-#camera-start {display:flex;gap:9px;padding:0 17px;border-radius:24px;background:var(--ink);color:white}
-#camera-start .icon {font-size:18px}
-#camera-error {color:#a13626}
+#camera-dialog::backdrop {
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  background:radial-gradient(circle max(34.4vw,45vh) at 50% 39%,rgb(0 0 0/.9) 51.8%,rgb(0 0 0/.75))
+}
+#camera-close {
+  position:absolute;top:8px;right:8px;width:44px;height:44px;
+  border-radius:50%;background:#ffffff1a;font-size:23px
+}
+#camera-dialog :focus-visible {outline-color:#a2df70}
+.landscape {display:block;width:96px;margin:6px auto 26px;overflow:visible}
+#camera-title {font-size:clamp(30px,6vw,36px);letter-spacing:-.04em;font-weight:600;outline:none}
+#camera-copy {margin-top:12px;font-weight:450;line-height:1.48;text-wrap:balance}
+#camera-error:not(:empty) {color:#ffb7a8;margin:14px auto 0;max-width:34ch;font-size:15px;line-height:1.4}
+#camera-start {
+  display:flex;justify-content:center;gap:10px;margin:26px auto 6px;
+  min-height:50px;padding:0 24px;border-radius:30px;
+  background:var(--paper);color:var(--ink);font-weight:600;letter-spacing:-.015em
+}
+#camera-start .icon {font-size:20px}
+#camera-dialog label {
+  display:inline-flex;align-items:center;gap:9px;min-height:44px;
+  font-size:15px;font-weight:450;cursor:pointer
+}
+#camera-remember {margin:0;width:18px;height:18px;accent-color:#a2df70;color-scheme:dark;cursor:pointer}
+@media(hover:hover) {
+  #camera-start:hover {background:#dcf6c5}
+  #camera-close:hover {background:#ffffff30}
+}
+@media(max-height:420px) {
+  #camera-dialog {padding-block:8px}
+  .landscape {width:68px;margin:0 auto 14px}
+  #camera-title {font-size:28px}
+  #camera-copy {margin-top:8px}
+  #camera-start {margin:16px auto 0}
+}
+@media(max-height:370px) {
+  #camera-dialog:has(#camera-error:not(:empty)) .landscape {display:none}
+  #camera-dialog:has(#camera-error:not(:empty)) h2 {margin-top:8px}
+}
+@media(max-width:319px) {
+  #camera-start {padding-inline:16px}
+}
+@keyframes landscape-tilt {
+  0%,45%,55%,100% {transform:perspective(240px) rotateY(0) rotateZ(0)}
+  22% {transform:perspective(240px) rotateY(-23deg) rotateZ(-5deg)}
+  78% {transform:perspective(240px) rotateY(23deg) rotateZ(5deg)}
+}
+@keyframes landscape-shift {
+  0%,45%,55%,100% {transform:translateX(0)}
+  22% {transform:translateX(var(--shift))}
+  78% {transform:translateX(calc(-1 * var(--shift)))}
+}
+@keyframes tracking-pop {
+  0%,100% {transform:translateY(0)}
+  26% {transform:translateY(-8px)}
+  52% {transform:translateY(2px)}
+  75% {transform:translateY(-4px)}
+}
+@keyframes tracking-highlight {50% {box-shadow:0 0 0 4px var(--accent)}}
+@media(prefers-reduced-motion:no-preference) {
+  #camera-dialog,#camera-dialog::backdrop {
+    opacity:0;transition:opacity .42s,overlay .42s allow-discrete,display .42s allow-discrete
+  }
+  #camera-dialog[open],#camera-dialog[open]::backdrop {opacity:1}
+  @starting-style {
+    #camera-dialog[open],#camera-dialog[open]::backdrop {opacity:0}
+  }
+  .landscape {animation:landscape-tilt 4.8s ease-in-out infinite}
+  .landscape .ridge {--shift:3px}
+  .landscape .peak {--shift:-6px}
+  .landscape path {animation:landscape-shift 4.8s ease-in-out infinite}
+  #tracking.highlight {animation:tracking-pop .65s ease-in-out .38s}
+}
+@media(prefers-reduced-motion:reduce) {
+  #tracking.highlight {animation:tracking-highlight .8s}
+}
 #camera-status:not(:empty) {
   position:fixed;z-index:11;top:var(--bar);left:50%;transform:translateX(-50%);
   padding:11px 18px;border-radius:30px;background:var(--ink);color:white;
@@ -608,9 +678,17 @@ body.links-in-header footer nav:focus-within .contact {opacity:1;transform:none}
   .header-utilities:has(#tracking:not([hidden])) #xr-enter {width:44px;padding:0}
   .header-utilities:has(#tracking:not([hidden])) #xr-enter span {display:none}
 }
-@media(max-width:480px) {
-  #xr-enter:not([hidden]) + #tracking:not(.recording) {display:none}
-  .header-utilities:has(.recording) #xr-enter {display:none}
+@media(max-width:450px) {
+  header:has(#xr-enter:not([hidden]) + #tracking:not([hidden])) {padding-inline:14px 6px}
+  .header-utilities:has(#xr-enter:not([hidden]) + #tracking:not([hidden])) {gap:0}
+}
+@media(max-width:410px) {
+  header:has(#xr-enter:not([hidden]) + #tracking:not([hidden])) .identity {grid-template-columns:auto}
+  header:has(#xr-enter:not([hidden]) + #tracking:not([hidden])) .identity img {display:none}
+}
+@media(max-width:374px) {
+  header:has(#xr-enter:not([hidden]) + #tracking:not([hidden])) .identity img {display:block}
+  header:has(#xr-enter:not([hidden]) + #tracking:not([hidden])) .identity :is(strong,span) {display:none}
 }
 @media(max-width:960px) and (min-width:760px) {
   header nav {gap:14px}

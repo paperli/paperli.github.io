@@ -12,6 +12,8 @@ const hero = one('.hero')
 const gaming = one('.gaming')
 const vr = one('.xr')
 const header = one('header')
+const cameraDialog = one<HTMLDialogElement>('#camera-dialog')
+const trackingButton = one('#tracking')
 const contacts = one('footer nav')
 const formCanvas = one<HTMLCanvasElement>('#sculpture')
 const loungeCanvas = one<HTMLCanvasElement>('#lounge')
@@ -97,7 +99,7 @@ function tick(time:number) {
   ticker = requestAnimationFrame(tick)
 }
 function updateMotion() {
-  const running = !document.hidden && !immersiveActive && heroVisible && !state.stopped
+  const running = !document.hidden && !cameraDialog.open && !immersiveActive && heroVisible && !state.stopped
   sculpture?.run(running)
   cancelAnimationFrame(ticker)
   if (running && !hover && !focused) {
@@ -210,8 +212,9 @@ function layout(){
   const h = innerHeight
   header.classList.toggle('scrolled',scrollY>35)
   if (!header.contains(document.activeElement) || !document.activeElement?.matches(':focus-visible')) {
-    header.classList.toggle('away',end && !tracking)
-    header.inert = end && !tracking
+    const hide = end && !tracking && !cameraDialog.open && !trackingButton.classList.contains('highlight')
+    header.classList.toggle('away',hide)
+    header.inert = hide
     document.body.classList.toggle('links-in-header',!end)
   }
   if (gameRect.top<h && gameRect.bottom>0) {
@@ -272,6 +275,12 @@ motion.onchange = ()=>{state.stopped=motion.matches;updateMotion();requestLayout
 window.addEventListener('scroll',requestLayout,{passive:true})
 window.addEventListener('resize',()=>{requestLayout();railState()})
 header.addEventListener('focusout',requestLayout)
+cameraDialog.addEventListener('toggle',()=>{
+  updateMotion()
+  requestLayout()
+})
+cameraDialog.addEventListener('close',updateMotion)
+trackingButton.addEventListener('animationend',requestLayout)
 document.addEventListener('visibilitychange',()=>{
   if (document.hidden) pauseReels()
   updateMotion()

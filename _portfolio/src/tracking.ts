@@ -15,11 +15,41 @@ async function loadDetector() {
 export function headTracking(change:(active:boolean)=>void, view:(pose:Pose)=>void) {
   const button = document.querySelector<HTMLButtonElement>('#tracking')!
   const dialog = document.querySelector<HTMLDialogElement>('#camera-dialog')!
+  const close = document.querySelector<HTMLButtonElement>('#camera-close')!
   const start = document.querySelector<HTMLButtonElement>('#camera-start')!
+  const remember = document.querySelector<HTMLInputElement>('#camera-remember')!
   const error = document.querySelector('#camera-error')!
   const status = document.querySelector('#camera-status')!
   let session:AbortController | undefined
 
+  const key = 'portfolio.headTracking'
+  function preference() {
+    try {
+      const saved = localStorage.getItem(key)
+      return saved==='on' || saved==='off' ? saved : null
+    } catch { return null }
+  }
+  function save(choice:'on'|'off'|null) {
+    try {
+      if (choice) localStorage.setItem(key,choice)
+      else localStorage.removeItem(key)
+    } catch { /* The current visit still works without storage. */ }
+  }
+  function show(message='') {
+    button.classList.remove('highlight')
+    error.textContent = message
+    if (!message) remember.checked = preference()!==null
+    dialog.showModal()
+  }
+  function dismiss() {
+    dialog.close()
+    button.focus({preventScroll:true})
+    button.classList.add('highlight')
+  }
+  function decline() {
+    save(remember.checked?'off':null)
+    dismiss()
+  }
   function label(active:boolean) {
     const text = active?'Stop camera':'Head tracking'
     button.querySelector('span')!.textContent = text
@@ -40,7 +70,11 @@ export function headTracking(change:(active:boolean)=>void, view:(pose:Pose)=>vo
     change(false)
     view(neutral())
   }
-  async function begin(signal:AbortSignal) {
+  function stopByUser() {
+    if (session && preference()==='on') save('off')
+    stop()
+  }
+  async function begin(signal:AbortSignal,saveOnSuccess:boolean) {
     const video = document.createElement('video')
     video.muted = video.playsInline = true
     let detector:Awaited<ReturnType<typeof loadDetector>> | undefined
@@ -54,8 +88,8 @@ export function headTracking(change:(active:boolean)=>void, view:(pose:Pose)=>vo
     function fail(message:string) {
       if (signal.aborted) return
       stop()
-      error.textContent = message
-      if (!document.hidden) dialog.showModal()
+      if (preference()==='on') save(null)
+      if (!document.hidden) show(message)
     }
     try {
       announce('Allow camera access for head tracking')
@@ -79,6 +113,8 @@ export function headTracking(change:(active:boolean)=>void, view:(pose:Pose)=>vo
       detector = await loadDetector()
       clearTimeout(timeout)
       if (signal.aborted) return detector.close()
+      // An automatic start must not overwrite a newer choice from another tab.
+      if (saveOnSuccess) save('on')
 
       let center:Pose | undefined
       let target = neutral()
@@ -152,23 +188,40 @@ export function headTracking(change:(active:boolean)=>void, view:(pose:Pose)=>vo
         : 'Couldn’t start head tracking. Check your camera and connection, then try again.')
     }
   }
-  button.onclick = ()=>{
-    if (session) return stop()
-    error.textContent = ''
-    dialog.showModal()
-  }
-  start.onclick = ()=>{
-    if (!dialog.open || session) return
-    dialog.close()
+  function activate(saveOnSuccess:boolean) {
+    if (session) return
     session = new AbortController()
     label(true)
     change(true)
-    void begin(session.signal)
+    void begin(session.signal,saveOnSuccess)
+  }
+  button.onclick = ()=>session ? stopByUser() : show()
+  button.onanimationend = ()=>button.classList.remove('highlight')
+  close.onclick = decline
+  dialog.oncancel = event=>{
+    event.preventDefault()
+    decline()
+  }
+  start.onclick = ()=>{
+    if (!remember.checked) save(null)
+    dismiss()
+    activate(remember.checked)
   }
   document.addEventListener('visibilitychange',()=>{if (document.hidden) stop()})
   window.addEventListener('pagehide',stop)
-  window.addEventListener('keydown',event=>{if (event.key==='Escape') stop()})
+  window.addEventListener('keydown',event=>{if (event.key==='Escape' && session) stopByUser()})
   label(false)
   button.hidden = false
+  function welcome() {
+    if (document.hidden) return
+    document.removeEventListener('visibilitychange',welcome)
+    const saved = preference()
+    if (saved==='on') {
+      remember.checked = true
+      activate(false)
+    } else if (!saved) show()
+  }
+  if (document.hidden) document.addEventListener('visibilitychange',welcome)
+  else welcome()
   return {stop}
 }

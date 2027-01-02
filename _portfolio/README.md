@@ -96,7 +96,11 @@ The Quest 3 emulator places the grip axis roughly 45° above the pointer when th
 
 ## Head tracking
 
-Select **Head tracking** in the header (the camera icon on smaller screens), then **Start camera**. Approve the browser prompt if it appears and look straight ahead for a moment. Lean left, right, up, down or closer. The four Three.js scenes respond while the text and controls stay in place. The camera stops on **Stop camera**, Escape, page hide, VR entry or 30 seconds without a face. Starting again sets a new center. Reduced motion still disables automatic animation.
+On supported browsers, the homepage introduces head tracking on load. Select **Turn on head tracking**, approve the camera prompt if it appears and look straight ahead for a moment. Lean left, right, up, down or closer. The four Three.js scenes respond while the text and controls stay in place. Close the introduction with **×** or Escape. The **Head tracking** button in the header (a camera icon on smaller screens) reopens it.
+
+**Remember my choice** saves the decision in this browser. Turning tracking on saves automatic start after the detector loads. Closing the dialog with the box checked skips the introduction and leaves the camera off on future visits. Uncheck the box before either action to be asked again. If automatic startup fails, the dialog shows how to retry.
+
+**Stop camera** and Escape stop tracking and turn off a saved automatic start. Hiding the page, entering VR or spending 30 seconds out of view stops the current session only. Starting again sets a new center. Reduced motion replaces the tilting landscape and header bounce with a still icon and a brief highlight.
 
 Camera input requires a secure context and WebGL 2. The loopback preview works on the development computer. For iPhone Safari, open the site over trusted HTTPS on the phone. Plain HTTP over a LAN IP cannot request the camera.
 
