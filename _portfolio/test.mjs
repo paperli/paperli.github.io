@@ -157,8 +157,8 @@ async function checkCameraPrompt(browser) {
     const panel=getComputedStyle(el)
     const backdrop=getComputedStyle(el,'::backdrop')
     return el.offsetWidth<innerWidth && el.offsetHeight<innerHeight && panel.boxShadow!=='none' &&
-      backdrop.backgroundColor==='rgba(0, 0, 0, 0)' && backdrop.backgroundImage==='none' && backdrop.backdropFilter==='none'
-  }),'Only the panel casts a shadow, with no fullscreen shade or blur')
+      backdrop.backgroundColor==='rgba(25, 25, 23, 0.28)' && backdrop.backdropFilter==='blur(4px)'
+  }),'The compact panel keeps its shadow over a translucent, blurred backdrop')
   assert(await page.locator('.landscape').evaluate(el=>el.getAnimations().length>0))
   await page.keyboard.press('Tab')
   assert.equal(await page.evaluate(()=>document.activeElement.id),'camera-close')

@@ -590,7 +590,10 @@ body.links-in-header footer nav:focus-within .contact {opacity:1;transform:none}
   background:var(--ink);color:var(--paper);text-align:center;overscroll-behavior:contain;
   box-shadow:0 6px 18px rgb(25 25 23/.24),0 24px 60px -6px rgb(25 25 23/.46)
 }
-#camera-dialog::backdrop {background:transparent}
+#camera-dialog::backdrop {
+  background:rgb(25 25 23/.28);
+  -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)
+}
 #camera-close {
   position:absolute;top:12px;right:12px;width:44px;height:44px;
   border-radius:50%;background:#ffffff1a;font-size:23px
@@ -649,12 +652,12 @@ body.links-in-header footer nav:focus-within .contact {opacity:1;transform:none}
 }
 @keyframes tracking-highlight {50% {box-shadow:0 0 0 4px var(--accent)}}
 @media(prefers-reduced-motion:no-preference) {
-  #camera-dialog {
+  #camera-dialog,#camera-dialog::backdrop {
     opacity:0;transition:opacity .24s,overlay .24s allow-discrete,display .24s allow-discrete
   }
-  #camera-dialog[open] {opacity:1}
+  #camera-dialog[open],#camera-dialog[open]::backdrop {opacity:1}
   @starting-style {
-    #camera-dialog[open] {opacity:0}
+    #camera-dialog[open],#camera-dialog[open]::backdrop {opacity:0}
   }
   .landscape {animation:landscape-tilt 4.8s ease-in-out infinite}
   .landscape .ridge {--shift:3px}
